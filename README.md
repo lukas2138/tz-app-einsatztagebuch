@@ -34,7 +34,10 @@ alles läuft im Browser, kein Login, kein Server, keine Cloud.
   - **Link** (`#e=…`): alle Einträge inkl. Unterschriften, ohne Anlagen
   - **QR-Code**: bei vielen Einträgen auf mehrere Codes verteilt (`#q=…`), ohne Unterschriftsbilder und Anlagen;
     als PNG oder als PDF zum Ausdrucken; Einlesen per Kamera oder Foto
-  - **ETB-Datei** (`.etb.json`): vollständig mit Anlagen; auf dem Handy direkt „teilen“
+  - **ETB-Datei** (`.etb.json`): **Hauptweg bei Anlagen** – vollständig mit Anlagen; auf dem Handy direkt „teilen“
+    (AirDrop, Nearby Share, Messenger, E-Mail). Im Dialog „Link & QR-Code“ steht sie vorn, sobald das ETB Anlagen hat.
+  - Wurde per Link/QR-Code übernommen, zeigt die App „n Anlagen fehlen auf diesem Gerät“; über **„Anlagen nachladen“**
+    werden sie aus einer ETB-Datei ergänzt (neue Einträge in der Datei werden mit übernommen).
   - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf
     zwei Geräten getrennt weitergeführt, wird die eingelesene Fassung als eigenes ETB abgelegt (nichts wird überschrieben).
 - Mehrere ETB in der Liste, Entwurf eines Eintrags bleibt beim Neuladen erhalten, offline-fähig (PWA)

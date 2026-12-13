@@ -51,6 +51,8 @@
           <span class="marke" id="pruef" title="Jeder Eintrag ist mit dem vorigen über eine Prüfsumme verkettet.">…</span>
           <span class="marke grau" id="fuehrung" hidden></span>
           <span class="marke ende" id="abgeschlossen" hidden>Abgeschlossen</span>
+          <span class="marke warn" id="anl-fehlt" hidden></span>
+          <label class="knopf klein" id="anl-nachladen" hidden title="ETB-Datei vom anderen Gerät einlesen – ergänzt die fehlenden Anlagen">⤒ Anlagen nachladen<input type="file" id="anl-nachladen-datei" accept="application/json,.json,.etb" hidden></label>
         </div>
       </section>
 
@@ -127,6 +129,10 @@
       <button class="knopf-flach" value="abbruch" aria-label="Schließen">✕</button>
     </form>
     <p class="hinweis">Wer den Link öffnet oder die QR-Codes einliest, bekommt das Einsatztagebuch auf sein Gerät und kann es dort weiterführen. Die Daten stehen hinter dem „#“ und werden nicht an einen Server übertragen.</p>
+    <div class="teilen-datei" id="teilen-datei" hidden>
+      <p><strong>Mit Anlagen weitergeben:</strong> <span id="teilen-anlagen"></span> Nur die ETB-Datei enthält sie – per AirDrop, Nearby Share, Messenger, E-Mail oder USB-Stick.</p>
+      <button class="knopf primaer" id="btn-teilen-datei">↗ ETB-Datei teilen (mit allen Anlagen)</button>
+    </div>
     <p class="hinweis" id="teilen-umfang"></p>
     <div class="qr" id="qr"></div>
     <div class="blaettern" id="qr-blaettern">

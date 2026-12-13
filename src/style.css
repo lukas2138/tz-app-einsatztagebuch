@@ -184,3 +184,7 @@ kbd { font: .7rem ui-monospace, monospace; border: 1px solid var(--linie); borde
 .textseite a { color: var(--blau); }
 .knopf.gefahr-voll { background: var(--rot); border-color: var(--rot); color: #fff; }
 .knopf:disabled { opacity: .45; cursor: default; border-color: var(--linie); }
+.knopf.klein { font-size: .75rem; padding: .1rem .55rem; border-radius: 999px; }
+.teilen-datei { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: var(--radius); padding: .7rem; display: grid; gap: .5rem; justify-items: start; }
+.teilen-datei p { font-size: .85rem; }
+.teilen-warnung { color: #92400e; font-weight: 600; }

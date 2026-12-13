@@ -219,6 +219,7 @@ async function tabelleRendern(): Promise<void> {
   tbody.innerHTML = html;
   void pruefungAnzeigen(etb, lauf);
   void fehlendeAnlagenMarkieren(lauf);
+  void anlagenStatus(etb, lauf);
 }
 
 async function pruefungAnzeigen(etb: Etb, lauf: number): Promise<void> {
@@ -237,6 +238,26 @@ async function pruefungAnzeigen(etb: Etb, lauf: number): Promise<void> {
     el.textContent = '⚠ ' + (e instanceof Error ? e.message : String(e));
     el.className = 'marke warn';
   }
+}
+
+/** Anlagen des ETB, deren Datei auf diesem Gerät nicht vorliegt */
+async function fehlendeAnlagen(etb: Etb): Promise<Anlage[]> {
+  const fehlend: Anlage[] = [];
+  const gesehen = new Set<string>();
+  for (const a of etb.eintraege.flatMap((e) => e.anlagen)) {
+    if (gesehen.has(a.h)) continue;
+    gesehen.add(a.h);
+    if (!(await speicher.anlageVorhanden(a.h).catch(() => false))) fehlend.push(a);
+  }
+  return fehlend;
+}
+
+async function anlagenStatus(etb: Etb, lauf: number): Promise<void> {
+  const n = (await fehlendeAnlagen(etb)).length;
+  if (lauf !== renderLauf) return;
+  $('anl-fehlt').hidden = !n;
+  $('anl-nachladen').hidden = !n;
+  $('anl-fehlt').textContent = n === 1 ? '1 Anlage fehlt auf diesem Gerät' : `${n} Anlagen fehlen auf diesem Gerät`;
 }
 
 async function fehlendeAnlagenMarkieren(lauf: number): Promise<void> {
@@ -396,8 +417,11 @@ function teilenOeffnen(): void {
   const teile = [`Link: alle ${aktiv.eintraege.length} Einträge${sigs ? ' mit Unterschriften' : ''}.`];
   teile.push(qrCodes.length > 1 ? `QR-Code: verteilt auf ${qrCodes.length} Codes – alle nacheinander einlesen.` : 'QR-Code: alle Einträge in einem Code.');
   if (sigs) teile.push('Unterschriftsbilder sind im QR-Code nicht enthalten.');
-  if (anlagen) teile.push(`${anlagen} Anlage(n) gehen nur mit der ETB-Datei mit.`);
-  $('teilen-umfang').textContent = teile.join(' ');
+  const umfang = $('teilen-umfang');
+  umfang.textContent = teile.join(' ');
+  if (anlagen) umfang.insertAdjacentHTML('beforeend', ` <span class="teilen-warnung">Link und QR-Code enthalten keine Anlagen.</span>`);
+  $('teilen-datei').hidden = !anlagen;
+  $('teilen-anlagen').textContent = anlagen === 1 ? 'Dieses ETB hat 1 Anlage.' : `Dieses ETB hat ${anlagen} Anlagen.`;
   qrZeigen();
   $<HTMLDialogElement>('dlg-teilen').showModal();
 }
@@ -410,17 +434,41 @@ async function uebernehmen(ein: Etb): Promise<string> {
   laden(r.etb.id);
   const name = r.etb.einsatz || '(ohne Bezeichnung)';
   const pr = await pruefen(r.etb).catch(() => ({ ok: false }));
-  const warnung = pr.ok ? '' : ' ⚠ Prüfkette stimmt nicht – Inhalt bitte prüfen.';
+  const fehlend = (await fehlendeAnlagen(r.etb)).length;
+  const warnung =
+    (pr.ok ? '' : ' ⚠ Prüfkette stimmt nicht – Inhalt bitte prüfen.') +
+    (fehlend ? ` ${fehlend} Anlage(n) fehlen – mit „Anlagen nachladen“ aus der ETB-Datei ergänzen.` : '');
   switch (r.art) {
     case 'neu':
       return `„${name}“ übernommen (${r.etb.eintraege.length} Einträge) – kann hier weitergeführt werden.${warnung}`;
     case 'ergaenzt':
       return `„${name}“: ${r.neueEintraege} neue Einträge ergänzt.${warnung}`;
     case 'gleich':
-      return `„${name}“ ist auf diesem Gerät bereits aktuell.`;
+      return `„${name}“ ist auf diesem Gerät bereits aktuell.${fehlend ? ` ${fehlend} Anlage(n) fehlen weiterhin.` : ''}`;
     case 'abweichend':
       return `„${name}“ wurde auf beiden Geräten getrennt weitergeführt – als eigenes Einsatztagebuch abgelegt.${warnung}`;
   }
+}
+
+/** Fehlende Anlagen des aktiven ETB aus einer ETB-Datei ergänzen (neue Einträge in der Datei werden mit übernommen). */
+async function anlagenNachladen(datei: File): Promise<void> {
+  const vorher = (await fehlendeAnlagen(aktiv)).length;
+  const { etbs, anlagen } = dateiLesen(await datei.text());
+  await dateiAnlagenUebernehmen(anlagen);
+  const meldungen: string[] = [];
+  const passend = etbs.find((e) => e.id === aktiv.id);
+  if (passend) {
+    const t = await uebernehmen(passend);
+    if (!t.includes('bereits aktuell')) meldungen.push(t);
+  } else render();
+  const nachher = (await fehlendeAnlagen(aktiv)).length;
+  const ergaenzt = vorher - nachher;
+  meldungen.unshift(
+    ergaenzt > 0
+      ? `${ergaenzt} Anlage(n) ergänzt.${nachher ? ` ${nachher} fehlen noch – sie sind auch in dieser Datei nicht enthalten.` : ''}`
+      : 'Die Datei enthält keine der fehlenden Anlagen.'
+  );
+  melden(meldungen.join(' '), 7000);
 }
 
 async function dateiEinlesen(datei: File): Promise<void> {
@@ -610,22 +658,36 @@ btnDrucken.addEventListener('click', () => {
 const btnDatei = $<HTMLButtonElement>('btn-datei');
 btnDatei.addEventListener('click', () => void mitKnopf(btnDatei, async () => herunterladen(await dateiBlob(), dateiName(aktiv, '.etb.json'))));
 
-const btnDateiTeilen = $<HTMLButtonElement>('btn-datei-teilen');
-try {
-  btnDateiTeilen.hidden = !navigator.canShare?.({ files: [new File(['{}'], 'test.json', { type: 'application/json' })] });
-} catch {
-  btnDateiTeilen.hidden = true;
+const dateiTeilbar = ((): boolean => {
+  try {
+    return !!navigator.canShare?.({ files: [new File(['{}'], 'test.json', { type: 'application/json' })] });
+  } catch {
+    return false;
+  }
+})();
+
+/** ETB-Datei über das Teilen-Menü des Geräts weitergeben, sonst herunterladen. */
+async function dateiTeilenOderSpeichern(): Promise<void> {
+  const blob = await dateiBlob();
+  const name = dateiName(aktiv, '.etb.json');
+  if (!dateiTeilbar) {
+    herunterladen(blob, name);
+    melden('ETB-Datei gespeichert – jetzt an das andere Gerät weitergeben (z. B. E-Mail, Messenger, USB-Stick).', 6000);
+    return;
+  }
+  try {
+    await navigator.share({ files: [new File([blob], name, { type: 'application/json' })], title: `Einsatztagebuch – ${aktiv.einsatz}` });
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') throw e;
+  }
 }
-btnDateiTeilen.addEventListener('click', () =>
-  void mitKnopf(btnDateiTeilen, async () => {
-    const datei = new File([await dateiBlob()], dateiName(aktiv, '.etb.json'), { type: 'application/json' });
-    try {
-      await navigator.share({ files: [datei], title: `Einsatztagebuch – ${aktiv.einsatz}` });
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') throw e;
-    }
-  })
-);
+
+const btnDateiTeilen = $<HTMLButtonElement>('btn-datei-teilen');
+btnDateiTeilen.hidden = !dateiTeilbar;
+btnDateiTeilen.addEventListener('click', () => void mitKnopf(btnDateiTeilen, dateiTeilenOderSpeichern));
+const btnTeilenDatei = $<HTMLButtonElement>('btn-teilen-datei');
+btnTeilenDatei.textContent = dateiTeilbar ? '↗ ETB-Datei teilen (mit allen Anlagen)' : '⤓ ETB-Datei speichern (mit allen Anlagen)';
+btnTeilenDatei.addEventListener('click', () => void mitKnopf(btnTeilenDatei, dateiTeilenOderSpeichern));
 
 $('btn-teilen').addEventListener('click', () => {
   try {
@@ -710,6 +772,13 @@ $<HTMLInputElement>('datei-import').addEventListener('change', (ev) => {
   const datei = input.files?.[0];
   input.value = '';
   if (datei) dateiEinlesen(datei).catch(fehler);
+});
+
+$<HTMLInputElement>('anl-nachladen-datei').addEventListener('change', (ev) => {
+  const input = ev.target as HTMLInputElement;
+  const datei = input.files?.[0];
+  input.value = '';
+  if (datei) anlagenNachladen(datei).catch(fehler);
 });
 
 $('btn-qr-lesen').addEventListener('click', qrLesenOeffnen);
