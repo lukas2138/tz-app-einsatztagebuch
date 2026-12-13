@@ -17,3 +17,5 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Link und QR-Code verwenden die feste Adresse `https://einsatztagebuch.tz-lehrte.de/` (`src/codec.ts`, `APP_ADRESSE`).
 - Grundsätze der App: Einträge sind unveränderlich (Korrekturen nur als neue Einträge), Daten bleiben lokal,
   PDF nach Vorlage „Einsatztagebuch 12/2000“ ohne beschreibbaren Leerraum.
+- Schnittstelle zur App Meldung (`tz-app-meldung`, Issue #9): Meldungs-PDFs tragen die Datei `tz-meldung.json`;
+  `src/pdfdaten.ts` gibt es gleichlautend in beiden Repos. Direkte Übergabe per `postMessage` über `#meldung-empfang`.

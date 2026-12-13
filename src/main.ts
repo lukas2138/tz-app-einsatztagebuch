@@ -4,6 +4,7 @@ import { TeileSammler, dateiLesen, linkFuer, lesen, qrInhalte, type Teil } from 
 import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag } from './etb';
 import { pruefen } from './kette';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
+import { anlageName, eintragVorschlag, meldungAusPdf, meldungHerkunftErlaubt } from './meldung';
 import { dateiName, pdfErzeugen, seitenBerechnen } from './pdf';
 import { herunterladen, qrPdf, qrPngSpeichern, qrSvg } from './qr';
 import { KameraLeser, codeAusDatei, kameraVerfuegbar } from './qrleser';
@@ -328,6 +329,72 @@ async function anlageOeffnen(h: string, name: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+// ---------- Meldung übernehmen (App „Meldung“, Issue #9) ----------
+
+/**
+ * Bereitet aus einer Meldungs-PDF einen neuen Eintrag vor: Text in „Darstellung der Ereignisse“ und „Bemerkungen“,
+ * die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
+ */
+async function meldungVorbereiten(bytes: Uint8Array): Promise<string> {
+  if (abgeschlossen(aktiv)) throw new Error(`Das Einsatztagebuch „${aktiv.einsatz}“ ist abgeschlossen – die Meldung kann nicht übernommen werden.`);
+  if (!aktiv.einsatz.trim()) throw new Error('Bitte im Einsatztagebuch zuerst „Einsatz“ ausfüllen und die Meldung dann erneut übernehmen.');
+  const m = await meldungAusPdf(bytes);
+  const anlage = await anlageAufnehmen(new File([bytes as Uint8Array<ArrayBuffer>], anlageName(m), { type: 'application/pdf' }));
+  const frueher = aktiv.eintraege.find((e) => e.anlagen.some((a) => a.name === anlage.name || a.h === anlage.h));
+  if (modus.art !== 'eintrag') modus = { art: 'eintrag' };
+  const v = eintragVorschlag(m);
+  const textFeld = $<HTMLTextAreaElement>('f-text');
+  const bemFeld = $<HTMLInputElement>('f-bem');
+  textFeld.value = textFeld.value.trim() ? `${textFeld.value.trimEnd()}\n\n${v.text}` : v.text;
+  bemFeld.value = bemFeld.value.trim() ? `${bemFeld.value.trim()}; ${v.bem}` : v.bem;
+  if (!neueAnlagen.some((a) => a.h === anlage.h)) neueAnlagen.push(anlage);
+  entwurfSichern();
+  formularRendern();
+  $('neu').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  textFeld.focus();
+  const nr = (aktiv.eintraege.at(-1)?.nr ?? 0) + 1;
+  const hinweis = frueher ? ` Achtung: Diese Meldung wurde bereits mit Lfd. Nr. ${frueher.nr} übernommen.` : '';
+  return `Meldung${m.nr ? ` Nr. ${m.nr}` : ''} in „${aktiv.einsatz}“ als Lfd. Nr. ${nr} vorbereitet – dort prüfen und „Eintragen“ tippen.${hinweis}`;
+}
+
+async function meldungDatei(input: HTMLInputElement): Promise<void> {
+  const datei = input.files?.[0];
+  input.value = '';
+  if (!datei) return;
+  melden(await meldungVorbereiten(new Uint8Array(await datei.arrayBuffer())), 8000);
+}
+
+/** Direkte Übergabe aus der App „Meldung“ auf demselben Gerät (Fenster mit #meldung-empfang geöffnet). */
+function meldungEmpfangen(): void {
+  const absender = window.opener as Window | null;
+  if (!absender) {
+    melden('Die App „Meldung“ ist nicht mehr erreichbar – die Meldung bitte über „✉ Meldung übernehmen“ einlesen.', 8000);
+    return;
+  }
+  let erledigt = false;
+  window.addEventListener('message', (ev: MessageEvent) => {
+    if (erledigt || ev.source !== absender || !meldungHerkunftErlaubt(ev.origin)) return;
+    const d = ev.data as { art?: string; pdf?: unknown } | null;
+    if (d?.art !== 'tz-meldung' || !(d.pdf instanceof Uint8Array || d.pdf instanceof ArrayBuffer)) return;
+    erledigt = true;
+    const bytes = d.pdf instanceof Uint8Array ? d.pdf : new Uint8Array(d.pdf);
+    const antwort = (ok: boolean, text: string): void => absender.postMessage({ art: 'tz-etb-ergebnis', ok, text }, ev.origin);
+    meldungVorbereiten(bytes).then(
+      (text) => {
+        melden(text, 10000);
+        antwort(true, text);
+      },
+      (e: unknown) => {
+        const text = e instanceof Error ? e.message : String(e);
+        melden(text, 10000);
+        antwort(false, text);
+      }
+    );
+  });
+  // Bereitschaft melden; die Daten kommen nur von der App „Meldung“ (Prüfung oben)
+  absender.postMessage({ art: 'tz-etb-bereit' }, '*');
+}
+
 // ---------- Übergabe / Abschluss ----------
 
 const pad1 = new Unterschriftenfeld($<HTMLCanvasElement>('ue-sig-1'));
@@ -600,6 +667,7 @@ const btnEintragen = $<HTMLButtonElement>('btn-eintragen');
 btnEintragen.addEventListener('click', () => void mitKnopf(btnEintragen, eintragenKlick).then(formularRendern));
 $('f-anlage').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as HTMLInputElement));
 $('f-foto').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as HTMLInputElement));
+$('f-meldung').addEventListener('change', (ev) => meldungDatei(ev.target as HTMLInputElement).catch(fehler));
 $('neu-banner-abbruch').addEventListener('click', () => {
   if (modus.art === 'korrektur') $<HTMLTextAreaElement>('f-text').value = '';
   modus = { art: 'eintrag' };
@@ -1027,6 +1095,12 @@ function start(): void {
   // Handy als Scanner für einen PC: #scanner=…
   const scannerKennung = scannerKennungAusAdresse(location.hash);
   if (scannerKennung) scannerModus(scannerKennung);
+
+  // Übergabe aus der App „Meldung“: #meldung-empfang
+  if (location.hash === '#meldung-empfang') {
+    history.replaceState(null, '', location.pathname + location.search);
+    meldungEmpfangen();
+  }
 
   // Weitergabe per Link: #e=… (komplett) oder #q=… (Teil eines mehrteiligen QR-Codes)
   const hash = location.hash;
