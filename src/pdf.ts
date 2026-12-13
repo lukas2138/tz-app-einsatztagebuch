@@ -104,7 +104,6 @@ class Zeichner {
 function kopf(z: Zeichner, etb: Etb, seite: number, seiten: number): void {
   // Titelbalken
   z.rechteck(64, 42, 337, 28, BLAU, 1);
-  z.linie(397, 42, 397, 70, 1.2, WEISS);
   z.textMitte('Einsatztagebuch', 64, 401, 61, 14, 'b', WEISS);
   // Organisation oben rechts (Schriftzug wie in der Vorlage, ohne Bildzeichen)
   z.textRechts('Technisches', 545, 54, 11, 'b');
