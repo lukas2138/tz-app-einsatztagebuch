@@ -64,3 +64,13 @@ describe('Meldung übernehmen (Issue #9)', () => {
     expect(meldungHerkunftErlaubt('https://boese.example')).toBe(false);
   });
 });
+
+describe('Zustellung an einen offenen Tab (Issue #11)', () => {
+  it('wählt den sichtbaren bzw. zuletzt genutzten Tab', async () => {
+    const { tabWaehlen } = await import('../src/kanal');
+    const t = (tab: string, aktiv: number, sichtbar: boolean) => ({ tab, einsatz: '', aktiv, sichtbar });
+    expect(tabWaehlen([t('a', 5, false), t('b', 9, false)])?.tab).toBe('b');
+    expect(tabWaehlen([t('a', 5, true), t('b', 9, false)])?.tab).toBe('a');
+    expect(tabWaehlen([])).toBeUndefined();
+  });
+});

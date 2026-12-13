@@ -27,7 +27,8 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   `Anl. 4.1`, `Anl. 4.2` … Nachträglich über „Anlage nachreichen“ als neuer Eintrag mit Verweis.
   Große Fotos werden auf 2000 px verkleinert. Ablage lokal in IndexedDB.
 - **Meldung übernehmen** aus der App „Meldung“ (`tz-app-meldung`, Allgemeiner Meldevordruck): Meldungs-PDF über
-  „✉ Meldung übernehmen“ einlesen oder in der Meldungs-App „→ An ETB übergeben“ (gleiches Gerät, `postMessage`).
+  „✉ Meldung übernehmen“ einlesen oder in der Meldungs-App „→ An ETB übergeben“ (gleiches Gerät, `postMessage`;
+  ist das ETB schon in einem Tab offen, geht die Meldung dorthin – über `bruecke.html` und BroadcastChannel).
   Der Eintrag wird mit dem Text der Meldung vorbereitet, die PDF wird Anlage; eingetragen wird erst nach Prüfung.
 - **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
   Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
@@ -74,6 +75,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/codec.ts` | Link/QR-Kodierung (JSON → deflate → base64url), mehrteilige QR-Codes, ETB-Datei |
 | `src/anlagen.ts` | Anlagen aufnehmen, ETB-Datei erzeugen/einlesen |
 | `src/meldung.ts`, `src/pdfdaten.ts` | Meldung aus der App „Meldung“ übernehmen (`pdfdaten.ts` gleichlautend in tz-app-meldung) |
+| `bruecke.html`, `src/bruecke.ts`, `src/kanal.ts` | Meldung an einen bereits geöffneten ETB-Tab zustellen |
 | `src/unterschrift.ts` | Unterschriftenfeld |
 | `src/fernscanner.ts` | Handy als QR-Scanner für den PC (PeerJS/WebRTC) |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |

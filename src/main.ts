@@ -4,6 +4,7 @@ import { TeileSammler, dateiLesen, linkFuer, lesen, qrInhalte, type Teil } from 
 import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag } from './etb';
 import { pruefen } from './kette';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
+import { KANAL, type KanalNachricht } from './kanal';
 import { anlageName, eintragVorschlag, meldungAusPdf, meldungHerkunftErlaubt } from './meldung';
 import { dateiName, pdfErzeugen, seitenBerechnen } from './pdf';
 import { herunterladen, qrPdf, qrPngSpeichern, qrSvg } from './qr';
@@ -393,6 +394,53 @@ function meldungEmpfangen(): void {
   });
   // Bereitschaft melden; die Daten kommen nur von der App „Meldung“ (Prüfung oben)
   absender.postMessage({ art: 'tz-etb-bereit' }, '*');
+}
+
+// ---------- Meldung in einem bereits geöffneten Tab empfangen (Issue #11) ----------
+// Die App „Meldung“ erreicht offene ETB-Tabs über die Brücke (bruecke.html) und BroadcastChannel.
+
+const TAB_ID = Math.random().toString(36).slice(2, 10);
+let zuletztAktiv = document.hasFocus() ? Date.now() : 0;
+const TITEL = document.title;
+
+function tabBereit(): void {
+  if (!('BroadcastChannel' in window)) return;
+  const kanal = new BroadcastChannel(KANAL);
+  const da = (): void =>
+    kanal.postMessage({
+      art: 'da',
+      tab: TAB_ID,
+      einsatz: aktiv.einsatz,
+      aktiv: zuletztAktiv,
+      sichtbar: document.visibilityState === 'visible',
+    } satisfies KanalNachricht);
+  kanal.onmessage = (ev: MessageEvent<KanalNachricht>) => {
+    const n = ev.data;
+    if (n?.art === 'frage') da();
+    if (n?.art === 'meldung' && n.an === TAB_ID && n.pdf instanceof Uint8Array) {
+      meldungVorbereiten(n.pdf).then(
+        (text) => {
+          melden(text, 10000);
+          if (document.visibilityState !== 'visible') document.title = '✉ Meldung – ' + TITEL;
+          kanal.postMessage({ art: 'ergebnis', id: n.id, ok: true, text } satisfies KanalNachricht);
+        },
+        (e: unknown) => {
+          const text = e instanceof Error ? e.message : String(e);
+          melden(text, 10000);
+          kanal.postMessage({ art: 'ergebnis', id: n.id, ok: false, text } satisfies KanalNachricht);
+        }
+      );
+    }
+  };
+  const vorne = (): void => {
+    zuletztAktiv = Date.now();
+    document.title = TITEL;
+    da();
+  };
+  window.addEventListener('focus', vorne);
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'visible' ? vorne() : da()));
+  window.addEventListener('pagehide', () => kanal.postMessage({ art: 'weg', tab: TAB_ID } satisfies KanalNachricht));
+  da();
 }
 
 // ---------- Übergabe / Abschluss ----------
@@ -1096,7 +1144,16 @@ function start(): void {
   const scannerKennung = scannerKennungAusAdresse(location.hash);
   if (scannerKennung) scannerModus(scannerKennung);
 
-  // Übergabe aus der App „Meldung“: #meldung-empfang
+  // Für die App „Meldung“ erreichbar sein (Issue #11)
+  tabBereit();
+  // Wird ein bereits offener, von der App „Meldung“ geöffneter Tab erneut angesteuert, ändert sich nur der Teil hinter „#“
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== '#meldung-empfang') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    meldungEmpfangen();
+  });
+
+  // Übergabe aus der App „Meldung“ in einem neu geöffneten Tab: #meldung-empfang
   if (location.hash === '#meldung-empfang') {
     history.replaceState(null, '', location.pathname + location.search);
     meldungEmpfangen();

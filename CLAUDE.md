@@ -18,4 +18,5 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Grundsätze der App: Einträge sind unveränderlich (Korrekturen nur als neue Einträge), Daten bleiben lokal,
   PDF nach Vorlage „Einsatztagebuch 12/2000“ ohne beschreibbaren Leerraum.
 - Schnittstelle zur App Meldung (`tz-app-meldung`, Issue #9): Meldungs-PDFs tragen die Datei `tz-meldung.json`;
-  `src/pdfdaten.ts` gibt es gleichlautend in beiden Repos. Direkte Übergabe per `postMessage` über `#meldung-empfang`.
+  `src/pdfdaten.ts` gibt es gleichlautend in beiden Repos. Direkte Übergabe per `postMessage` über `#meldung-empfang`;
+  an bereits geöffnete Tabs über `bruecke.html` (iframe in der Meldungs-App) und BroadcastChannel `tz-etb-meldung` (Issue #11).

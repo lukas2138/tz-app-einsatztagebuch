@@ -13,6 +13,7 @@ export default defineConfig({
         app: resolve(import.meta.dirname, 'index.html'),
         impressum: resolve(import.meta.dirname, 'impressum.html'),
         anleitung: resolve(import.meta.dirname, 'anleitung.html'),
+        bruecke: resolve(import.meta.dirname, 'bruecke.html'),
       },
     },
   },
