@@ -210,11 +210,35 @@
     <div class="start-sicherung">
       <button class="knopf" id="qrl-kamera-btn">📷 Kamera starten</button>
       <label class="knopf">🖼 Foto/Bild wählen<input type="file" id="qrl-datei" accept="image/*" multiple hidden></label>
+      <button class="knopf" id="qrl-handy-btn" title="Ein Smartphone als Kamera verwenden – z. B. für einen PC ohne Kamera">📱 Handy als Scanner</button>
+    </div>
+    <div class="handy-koppeln" id="qrl-handy" hidden>
+      <p class="hinweis">Diesen Code mit der Kamera des Smartphones scannen. Die App öffnet sich dort als Scanner; jeder damit gelesene QR-Code kommt hier an. PC und Handy brauchen Internet für den Verbindungsaufbau.</p>
+      <div class="qr qr-klein" id="qrl-handy-qr"></div>
+      <p class="qrl-status" id="qrl-handy-status"></p>
+      <button class="knopf" id="qrl-handy-ende">Verbindung beenden</button>
     </div>
     <ul class="qrl-liste" id="qrl-liste"></ul>
     <div class="aktionen dialog-fuss">
       <button class="knopf" id="qrl-abbrechen">Abbrechen</button>
       <button class="knopf primaer" id="qrl-uebernehmen" disabled>Übernehmen</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-fernscanner" class="dialog dialog-schmal">
+    <div class="dialog-kopf">
+      <h2>Scanner für PC</h2>
+    </div>
+    <p class="qrl-status" id="fs-status">Verbinde mit dem PC …</p>
+    <div class="kamera" id="fs-kamera" hidden>
+      <video id="fs-video" playsinline muted></video>
+      <div class="kamera-rahmen"></div>
+    </div>
+    <p class="hinweis">QR-Codes (Link, QR-Code oder ausgedruckte QR-Codes eines Einsatztagebuchs) vor die Kamera halten – sie werden an den PC übertragen und dort eingelesen.</p>
+    <ul class="qrl-liste" id="fs-liste"></ul>
+    <div class="aktionen dialog-fuss">
+      <button class="knopf" id="fs-kamera-btn" hidden>📷 Kamera starten</button>
+      <button class="knopf primaer" id="fs-ende">Beenden</button>
     </div>
   </dialog>
 

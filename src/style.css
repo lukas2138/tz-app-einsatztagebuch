@@ -272,3 +272,6 @@ kbd { font: .7rem ui-monospace, monospace; border: 1px solid var(--linie); borde
 }
 .thema-symbol { display: inline-flex; vertical-align: -.15em; }
 .thema-symbol svg { width: 1.05em; height: 1.05em; }
+.handy-koppeln { border: 1px solid var(--linie); border-radius: var(--radius); padding: .7rem; display: grid; gap: .5rem; justify-items: center; }
+.qr-klein { width: min(220px, 60vw); }
+.qrl-status.ok { color: var(--ok-text); }

@@ -10,6 +10,7 @@ import { KameraLeser, codeAusDatei, kameraVerfuegbar } from './qrleser';
 import * as speicher from './speicher';
 import type { Anlage, Eintrag, Etb, Unterschrift } from './typen';
 import './thema';
+import { empfangen, scannerAdresse, scannerKennungAusAdresse, verbinden, type Empfaenger, type Sender } from './fernscanner';
 import { Unterschriftenfeld } from './unterschrift';
 import { datumTaktisch, klartext, taktisch } from './zeit';
 
@@ -879,8 +880,120 @@ $<HTMLInputElement>('qrl-datei').addEventListener('change', (ev) => {
     }
   })();
 });
+// ---------- Handy als Scanner (PC-Seite) ----------
+
+let empfaenger: Empfaenger | null = null;
+
+function handyStatus(text: string, art: 'ok' | 'fehler' | '' = ''): void {
+  const s = $('qrl-handy-status');
+  s.textContent = text;
+  s.className = 'qrl-status' + (art ? ' ' + art : '');
+}
+
+function handyBeenden(): void {
+  empfaenger?.beenden();
+  empfaenger = null;
+  $('qrl-handy').hidden = true;
+  $('qrl-handy-btn').hidden = false;
+}
+
+async function handyKoppeln(): Promise<void> {
+  if (leser.aktiv) leserStoppen();
+  $('qrl-handy').hidden = false;
+  $('qrl-handy-btn').hidden = true;
+  $('qrl-handy-qr').innerHTML = '';
+  handyStatus('Verbindung wird vorbereitet …');
+  try {
+    empfaenger = await empfangen({
+      verbunden: (geraet) => handyStatus(`✓ Handy verbunden (${geraet}) – QR-Codes jetzt mit dem Handy scannen.`, 'ok'),
+      getrennt: () => handyStatus('Handy getrennt. Zum erneuten Verbinden den Code noch einmal scannen.'),
+      fehler: (t) => handyStatus(t, 'fehler'),
+      code: (text) => {
+        letzterCode = '';
+        codeVerarbeiten(text);
+        const st = $('qrl-status');
+        return { ok: !st.classList.contains('fehler'), text: st.textContent || 'Übertragen.' };
+      },
+    });
+    $('qrl-handy-qr').innerHTML = qrSvg(scannerAdresse(empfaenger.kennung));
+    handyStatus('Warte auf das Handy …');
+  } catch (e) {
+    handyStatus(e instanceof Error ? e.message : String(e), 'fehler');
+  }
+}
+
+$('qrl-handy-btn').addEventListener('click', () => void handyKoppeln());
+$('qrl-handy-ende').addEventListener('click', handyBeenden);
+
+// ---------- Scanner-Modus (Handy-Seite) ----------
+
+let sender: Sender | null = null;
+let fsLeser: KameraLeser | null = null;
+let fsLetzter = '';
+
+function fsStatus(text: string, art: 'ok' | 'fehler' | '' = ''): void {
+  const s = $('fs-status');
+  s.textContent = text;
+  s.className = 'qrl-status' + (art ? ' ' + art : '');
+}
+
+function fsKameraStarten(): void {
+  if (!fsLeser || fsLeser.aktiv) return;
+  $('fs-kamera').hidden = false;
+  $('fs-kamera-btn').hidden = true;
+  fsLeser.starten().catch((e: unknown) => {
+    $('fs-kamera').hidden = true;
+    $('fs-kamera-btn').hidden = false;
+    fsStatus('Kamera nicht verfügbar: ' + (e instanceof Error ? e.message : String(e)), 'fehler');
+  });
+}
+
+function scannerModus(kennung: string): void {
+  const dlg = $<HTMLDialogElement>('dlg-fernscanner');
+  dlg.showModal();
+  fsLeser = new KameraLeser($<HTMLVideoElement>('fs-video'), (text) => {
+    if (text === fsLetzter || !sender) return;
+    fsLetzter = text;
+    sender.senden(text);
+    fsStatus('Gesendet – warte auf den PC …');
+  });
+  verbinden(kennung, {
+    verbunden: () => {
+      fsStatus('✓ Mit dem PC verbunden – QR-Code vor die Kamera halten.', 'ok');
+      fsKameraStarten();
+    },
+    getrennt: () => {
+      fsStatus('Verbindung zum PC beendet.', 'fehler');
+      fsLeser?.stoppen();
+    },
+    fehler: (t) => fsStatus(t, 'fehler'),
+    antwort: (ok, text) => {
+      fsStatus(`${ok ? '✓' : '⚠'} PC: ${text}`, ok ? 'ok' : 'fehler');
+      $('fs-liste').insertAdjacentHTML('afterbegin', `<li>${ok ? '✓' : '⚠'} <span>${esc(text)}</span></li>`);
+      if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60, 60, 60]);
+      // nach einem Fehler denselben Code nach kurzer Pause erneut annehmen; erfolgreich gelesene nicht doppelt senden
+      if (!ok) setTimeout(() => (fsLetzter = ''), 2500);
+    },
+  })
+    .then((s) => (sender = s))
+    .catch((e: unknown) => fsStatus(e instanceof Error ? e.message : String(e), 'fehler'));
+}
+
+$('fs-kamera-btn').addEventListener('click', fsKameraStarten);
+$('fs-ende').addEventListener('click', () => {
+  fsLeser?.stoppen();
+  sender?.beenden();
+  sender = null;
+  history.replaceState(null, '', location.pathname + location.search);
+  $<HTMLDialogElement>('dlg-fernscanner').close();
+});
+$<HTMLDialogElement>('dlg-fernscanner').addEventListener('cancel', (ev) => ev.preventDefault());
+
 const dlgQr = $<HTMLDialogElement>('dlg-qr-lesen');
-dlgQr.addEventListener('close', () => leserStoppen());
+dlgQr.addEventListener('close', () => {
+  leserStoppen();
+  handyBeenden();
+});
 $('qrl-abbrechen').addEventListener('click', () => dlgQr.close());
 $('qrl-uebernehmen').addEventListener('click', () => {
   void (async () => {
@@ -910,6 +1023,10 @@ function start(): void {
   }
   aktiv = etb;
   laden(etb.id);
+
+  // Handy als Scanner für einen PC: #scanner=…
+  const scannerKennung = scannerKennungAusAdresse(location.hash);
+  if (scannerKennung) scannerModus(scannerKennung);
 
   // Weitergabe per Link: #e=… (komplett) oder #q=… (Teil eines mehrteiligen QR-Codes)
   const hash = location.hash;

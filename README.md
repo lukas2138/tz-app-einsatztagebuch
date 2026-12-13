@@ -45,6 +45,10 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
     werden sie aus einer ETB-Datei ergänzt (neue Einträge in der Datei werden mit übernommen).
   - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf
     zwei Geräten getrennt weitergeführt, wird die eingelesene Fassung als eigenes ETB abgelegt (nichts wird überschrieben).
+- **Handy als QR-Scanner für den PC**: Am PC „QR-Code einlesen → Handy als Scanner“ zeigt einen Kopplungs-Code
+  (`#scanner=…`); das Handy öffnet die App im Scanner-Modus und schickt jeden gelesenen QR-Code über einen
+  WebRTC-Datenkanal (Ende-zu-Ende verschlüsselt) an den PC. Verbindungsaufbau über den öffentlichen PeerJS-Dienst;
+  auf einen eigenen PeerJS-Server umstellbar über die Build-Variable `VITE_PEER_SERVER` (z. B. `https://peer.tz-lehrte.de/`, siehe `src/fernscanner.ts`).
 - **Darstellung hell/dunkel**: Standard „Automatisch“ (Systemeinstellung), umschaltbar auf Hell oder Dunkel (`src/thema.ts`)
 - Mehrere ETB in der Liste, Entwurf eines Eintrags bleibt beim Neuladen erhalten, offline-fähig (PWA)
 
@@ -67,6 +71,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/codec.ts` | Link/QR-Kodierung (JSON → deflate → base64url), mehrteilige QR-Codes, ETB-Datei |
 | `src/anlagen.ts` | Anlagen aufnehmen, ETB-Datei erzeugen/einlesen |
 | `src/unterschrift.ts` | Unterschriftenfeld |
+| `src/fernscanner.ts` | Handy als QR-Scanner für den PC (PeerJS/WebRTC) |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
 | `src/speicher.ts` | localStorage (ETB) und IndexedDB (Anlagen) |
 | `test/` | Tests |
@@ -80,5 +85,5 @@ npm run build      # Typprüfung + Tests + Build nach dist/
 
 ## Lizenzen
 
-- pdf-lib: MIT · fflate: MIT · qrcode-generator (Kazuhiko Arase): MIT · jsQR (Cosmo Wolfe): Apache 2.0
+- pdf-lib: MIT · PeerJS: MIT · fflate: MIT · qrcode-generator (Kazuhiko Arase): MIT · jsQR (Cosmo Wolfe): Apache 2.0
 - Layout nach der Vorlage „Einsatztagebuch 12/2000“; oben rechts nur der Schriftzug, ohne Bildzeichen
