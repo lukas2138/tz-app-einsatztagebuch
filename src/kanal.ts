@@ -15,7 +15,7 @@ export type KanalNachricht =
   | { art: 'frage' }
   | ({ art: 'da' } & TabInfo)
   | { art: 'weg'; tab: string }
-  | { art: 'meldung'; an: string; id: string; pdf: Uint8Array }
+  | { art: 'meldung'; an: string; id: string; pdf: Uint8Array; /** fehlt = App „Meldung“ */ quelle?: 'meldung' | 'atemschutz' }
   | { art: 'ergebnis'; id: string; ok: boolean; text: string };
 
 /** Den Tab wählen, der zuletzt im Vordergrund war (sichtbare zuerst). */

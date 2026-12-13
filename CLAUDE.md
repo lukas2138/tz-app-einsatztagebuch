@@ -17,6 +17,10 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Link und QR-Code verwenden die feste Adresse `https://einsatztagebuch.tz-lehrte.de/` (`src/codec.ts`, `APP_ADRESSE`).
 - Grundsätze der App: Einträge sind unveränderlich (Korrekturen nur als neue Einträge), Daten bleiben lokal,
   PDF nach Vorlage „Einsatztagebuch 12/2000“ ohne beschreibbaren Leerraum.
-- Schnittstelle zur App Meldung (`tz-app-meldung`, Issue #9): Meldungs-PDFs tragen die Datei `tz-meldung.json`;
-  `src/pdfdaten.ts` gibt es gleichlautend in beiden Repos. Direkte Übergabe per `postMessage` über `#meldung-empfang`;
-  an bereits geöffnete Tabs über `bruecke.html` (iframe in der Meldungs-App) und BroadcastChannel `tz-etb-meldung` (Issue #11).
+- Schnittstelle zur App Meldung (`tz-app-meldung`, Issue #9): Meldungs-PDFs tragen die Datei `tz-meldung.json`.
+  Direkte Übergabe per `postMessage` über `#meldung-empfang`.
+- Schnittstelle zur App Atemschutzüberwachung (`tz-app-atemschutzueberwachung`, Issue #10): PDFs tragen die Datei
+  `tz-atemschutz.json` (gelesen in `src/atemschutz.ts`). Direkte Übergabe per `postMessage` über `#atemschutz-empfang`.
+- An bereits geöffnete Tabs gehen beide über `bruecke.html` (iframe in der jeweiligen App) und BroadcastChannel
+  `tz-etb-meldung` (Issue #11): Nachricht `tz-meldung` bzw. `tz-atemschutz` { pdf }.
+- `src/pdfdaten.ts` gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung und tz-app-atemschutzueberwachung.

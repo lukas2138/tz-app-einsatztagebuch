@@ -24,6 +24,13 @@ export function datumTaktisch(d: Date | string): string {
   return zwei(t.getDate()) + MONATE[t.getMonth()] + zwei(t.getFullYear() % 100);
 }
 
+/** Uhrzeit hhmm, z. B. 1534 */
+export function uhrzeit(d: Date | string): string {
+  const t = alsDatum(d);
+  if (Number.isNaN(t.getTime())) return '';
+  return zwei(t.getHours()) + zwei(t.getMinutes());
+}
+
 /** Klartext für Tooltips, z. B. „13.12.2026, 15:34:12“ */
 export function klartext(d: Date | string): string {
   const t = alsDatum(d);
