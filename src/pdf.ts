@@ -13,6 +13,7 @@ const GRAU = rgb(0.8, 0.8, 0.8);
 const BLAU = rgb(0, 0, 1);
 const WEISS = rgb(1, 1, 1);
 const DUNKELGRAU = rgb(0.35, 0.35, 0.35);
+const ENTWERTET = rgb(0.82, 0.82, 0.82);
 
 interface Schriften {
   n: PDFFont;
@@ -197,27 +198,63 @@ async function zelle(z: Zeichner, doc: PDFDocument, b: Baustein[], x: number, y:
   }
 }
 
-async function tabelle(z: Zeichner, doc: PDFDocument, seite: Seite): Promise<void> {
+/** Datum/Uhrzeit TThhmmMMMJJ zentriert, die Uhrzeit hhmm fett */
+function zeitZeichnen(z: Zeichner, iso: string, xl: number, xr: number, yGrundlinie: number): void {
+  const t = taktisch(iso);
+  const teile: [string, Schnitt][] = [
+    [t.slice(0, 2), 'n'],
+    [t.slice(2, 6), 'b'],
+    [t.slice(6), 'n'],
+  ];
+  const breite = teile.reduce((w, [x, sch]) => w + z.s[sch].widthOfTextAtSize(x, SCHRIFT), 0);
+  let x = (xl + xr - breite) / 2;
+  for (const [text, sch] of teile) {
+    z.text(text, x, yGrundlinie, SCHRIFT, sch);
+    x += z.s[sch].widthOfTextAtSize(text, SCHRIFT);
+  }
+}
+
+/** Nicht mehr beschreibbaren Rest der Tabelle grau ausfüllen und mit Z-Linie entwerten. */
+function entwerten(z: Zeichner, y: number, text: string): void {
+  const [x0, , , , x4] = SPALTEN;
+  const h = TABELLE.unten - y;
+  z.rechteck(x0, y, x4 - x0, h, ENTWERTET, 0);
+  z.linie(x0, y, x4, y, 0.75);
+  z.linie(x4, y, x0, TABELLE.unten, 1.5);
+  if (h >= 16) {
+    const groesse = 8.5;
+    const w = z.s.b.widthOfTextAtSize(bereinigen(z.s, text), groesse) + 12;
+    const ym = y + h / 2;
+    z.rechteck((x0 + x4 - w) / 2, ym - 7.5, w, 15, WEISS, 0.5);
+    z.textMitte(text, x0, x4, ym + 3, groesse, 'b', DUNKELGRAU);
+  }
+}
+
+async function tabelle(z: Zeichner, doc: PDFDocument, seite: Seite, nr: number, gesamt: number): Promise<void> {
   const [x0, x1, x2, x3, x4] = SPALTEN;
   let y: number = TABELLE.kopfUnten;
   for (const r of seite.zeilen) {
     const e = r.eintrag;
     z.textMitte(String(e.nr), x0, x1, r.y + RAND + SCHRIFT, SCHRIFT, 'b');
     if (r.fortsetzung) z.textMitte('(Forts.)', x0, x1, r.y + RAND + SCHRIFT + ZEILENABSTAND, 7, 'i');
-    z.textMitte(taktisch(e.zeit), x1, x2, r.y + RAND + SCHRIFT, SCHRIFT);
+    zeitZeichnen(z, e.zeit, x1, x2, r.y + RAND + SCHRIFT);
     await zelle(z, doc, r.darstellung, x2, r.y);
     await zelle(z, doc, r.bemerkungen, x3, r.y);
     y = r.y + r.h;
-    // ein schmaler Rest unter dem letzten Eintrag wird ihm zugeschlagen statt eine Schlitzzeile zu zeichnen
-    if (TABELLE.unten - y >= MIN_ZEILE / 2) z.linie(x0, y, x4, y);
+    if (TABELLE.unten - y > 0.5) z.linie(x0, y, x4, y);
   }
-  // leere Zeilen wie im Vordruck bis zum Tabellenende, gleichmäßig verteilt
-  const rest = TABELLE.unten - y;
-  const leer = Math.round(rest / MIN_ZEILE);
-  for (let i = 1; i < leer; i++) z.linie(x0, y + (rest / leer) * i, x4, y + (rest / leer) * i);
+  const spaltenBis = seite.entwertetAb ?? TABELLE.unten;
+  if (seite.entwertetAb === undefined) {
+    // offenes ETB: leere Zeilen wie im Vordruck bis zum Tabellenende, gleichmäßig verteilt
+    const rest = TABELLE.unten - y;
+    const leer = Math.round(rest / MIN_ZEILE);
+    for (let i = 1; i < leer; i++) z.linie(x0, y + (rest / leer) * i, x4, y + (rest / leer) * i);
+  } else {
+    entwerten(z, seite.entwertetAb, nr < gesamt ? `Fortsetzung auf Seite ${nr + 1}` : 'Ende des Einsatztagebuchs – keine weiteren Eintragungen');
+  }
   // Rahmen und Spaltenlinien
   z.rechteck(x0, TABELLE.kopfUnten, x4 - x0, TABELLE.unten - TABELLE.kopfUnten, undefined, 0.75);
-  for (const x of [x1, x2, x3]) z.linie(x, TABELLE.kopfUnten, x, TABELLE.unten);
+  for (const x of [x1, x2, x3]) z.linie(x, TABELLE.kopfUnten, x, spaltenBis);
 }
 
 // ---------- Anlagen ----------
@@ -324,7 +361,7 @@ export async function pdfErzeugen(etb: Etb, { mitAnlagen = true } = {}): Promise
   for (const [i, seite] of seiten.entries()) {
     const z = new Zeichner(doc.addPage([SEITE.b, SEITE.h]), s);
     kopf(z, etb, i + 1, seiten.length);
-    await tabelle(z, doc, seite);
+    await tabelle(z, doc, seite, i + 1, seiten.length);
     fuss(z, etb, stand);
   }
   const anlagen = mitAnlagen ? await anlagenAnhaengen(doc, s, etb) : { angehaengt: 0, fehlend: [] };

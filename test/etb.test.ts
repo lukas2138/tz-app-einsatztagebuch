@@ -161,4 +161,50 @@ describe('Seitenaufteilung', () => {
     for (const s of seiten) for (const z of s.zeilen) expect(z.y + z.h).toBeLessThanOrEqual(TABELLE.unten + 0.01);
     expect(seiten[1]?.zeilen[0]?.fortsetzung).toBe(true);
   });
+
+  it('lässt keinen beschreibbaren Leerraum zwischen Einträgen (Eintrag läuft auf der nächsten Seite weiter)', async () => {
+    const etb = leer();
+    einsatzSetzen(etb, 'Test');
+    for (let i = 0; i < 7; i++) await eintragen(etb, { text: `kurz ${i}` });
+    await eintragen(etb, { text: Array.from({ length: 16 }, (_, i) => `Zeile ${i}`).join('\n') });
+    await eintragen(etb, { text: 'danach' });
+    const seiten = seitenAufteilen(etb, messen);
+    const s1 = seiten[0];
+    const letzte = s1?.zeilen.at(-1);
+    expect(letzte?.eintrag.nr).toBe(8);
+    expect((letzte?.y ?? 0) + (letzte?.h ?? 0)).toBeCloseTo(TABELLE.unten, 5);
+    expect(seiten[1]?.zeilen[0]).toMatchObject({ fortsetzung: true });
+    expect(seiten[1]?.zeilen[0]?.eintrag.nr).toBe(8);
+    // Seiten vor dem Ende: entweder bis unten gefüllt oder Rest entwertet
+    for (const s of seiten.slice(0, -1)) {
+      const z = s.zeilen.at(-1);
+      const ende = (z?.y ?? 0) + (z?.h ?? 0);
+      if (TABELLE.unten - ende > 1) expect(s.entwertetAb).toBeCloseTo(ende, 5);
+    }
+    // offenes ETB: letzte Seite behält leere Formularzeilen
+    expect(seiten.at(-1)?.entwertetAb).toBeUndefined();
+  });
+
+  it('entwertet nach dem Abschluss alle leeren Zeilen der letzten Seite', async () => {
+    const etb = leer();
+    einsatzSetzen(etb, 'Test');
+    await eintragen(etb, { text: 'eins' });
+    await eintragen(etb, { art: 'abschluss', text: '', sig: [{ rolle: ROLLE.gefuehrt, name: 'Anna', funktion: '' }] });
+    const s = seitenAufteilen(etb, messen).at(-1);
+    const z = s?.zeilen.at(-1);
+    expect(s?.entwertetAb).toBeCloseTo((z?.y ?? 0) + (z?.h ?? 0), 5);
+  });
+
+  it('Unterschriftsblock wird nicht geteilt; der Rest der Seite wird entwertet', async () => {
+    const etb = leer();
+    einsatzSetzen(etb, 'Test');
+    for (let i = 0; i < 8; i++) await eintragen(etb, { text: `kurz ${i}` });
+    await eintragen(etb, { art: 'uebergabe', text: '', sig: [{ rolle: ROLLE.uebergeben, name: 'A', funktion: '' }, { rolle: ROLLE.uebernommen, name: 'B', funktion: '' }] });
+    const seiten = seitenAufteilen(etb, messen);
+    for (const s of seiten) for (const z of s.zeilen) expect(z.darstellung.length + z.bemerkungen.length).toBeGreaterThan(0);
+    const s1 = seiten[0];
+    const z = s1?.zeilen.at(-1);
+    const ende = (z?.y ?? 0) + (z?.h ?? 0);
+    if (TABELLE.unten - ende > 1) expect(s1?.entwertetAb).toBeCloseTo(ende, 5);
+  });
 });

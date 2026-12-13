@@ -2,7 +2,7 @@
 // Alle Maße in pt (1/72 Zoll), y von oben gemessen. Die Koordinaten sind der Vorlage entnommen.
 // Die Aufteilung wird für die PDF und für die Seitenzählung in der App gleich berechnet.
 
-import { anlagenNr, verweise } from './etb';
+import { abgeschlossen, anlagenNr, verweise } from './etb';
 import type { Eintrag, Etb, Unterschrift } from './typen';
 
 export const SEITE = { b: 595.28, h: 841.89 };
@@ -38,7 +38,15 @@ export interface Zeile {
 
 export interface Seite {
   zeilen: Zeile[];
+  /**
+   * Ab dieser Höhe ist der Rest der Tabelle entwertet (grau, Z-Linie): Restplatz vor einem
+   * Seitenwechsel bzw. alle leeren Zeilen nach dem Abschluss – dort darf nichts mehr eingetragen werden.
+   */
+  entwertetAb?: number;
 }
+
+/** Restplatz unterhalb dieser Höhe gilt als nicht beschreibbar und wird ohne Entwertung dem letzten Eintrag zugeschlagen */
+const SCHLITZ = 1;
 
 /** Bricht Text auf die Breite um; harte Zeilenumbrüche bleiben erhalten, überlange Wörter werden geteilt. */
 export function umbrechen(text: string, breite: number, messen: Messen, groesse = SCHRIFT, schnitt: Schnitt = 'n'): string[] {
@@ -132,7 +140,6 @@ export function seitenAufteilen(etb: Etb, messen: Messen): Seite[] {
     seiten.push(seite);
     y = TABELLE.kopfUnten;
   };
-  const voll = TABELLE.unten - TABELLE.kopfUnten;
 
   for (const e of etb.eintraege) {
     let { darstellung, bemerkungen } = bausteine(e, hw.get(e.nr) ?? [], messen);
@@ -146,26 +153,33 @@ export function seitenAufteilen(etb: Etb, messen: Messen): Seite[] {
         y += h;
         break;
       }
-      if (h <= voll || frei < 3 * ZEILENABSTAND + 2 * RAND) {
-        // passt auf eine leere Seite bzw. hier ist kaum noch Platz → neue Seite
+      // Passt nicht mehr ganz: auf dieser Seite beginnen und auf der nächsten fortsetzen,
+      // damit kein leerer, beschreibbarer Platz zwischen zwei Einträgen bleibt.
+      const [d1, d2] = abschneiden(darstellung, frei - 2 * RAND);
+      const [b1, b2] = abschneiden(bemerkungen, frei - 2 * RAND);
+      if (!d1.length && !b1.length) {
+        // nicht einmal eine Zeile passt (oder nur ein unteilbarer Unterschriftsblock folgt) → Rest entwerten
         if (seite.zeilen.length) {
           neueSeite();
           continue;
         }
       }
-      // zu lang für eine ganze Seite → bis zum Seitenende füllen, Rest auf der nächsten Seite
-      const [d1, d2] = abschneiden(darstellung, frei - 2 * RAND);
-      const [b1, b2] = abschneiden(bemerkungen, frei - 2 * RAND);
       seite.zeilen.push({ eintrag: e, fortsetzung, y, h: frei, darstellung: d1, bemerkungen: b1 });
+      y = TABELLE.unten;
       darstellung = d2;
       bemerkungen = b2;
       fortsetzung = true;
-      neueSeite();
       if (!darstellung.length && !bemerkungen.length) break;
+      neueSeite();
     }
   }
-  // letzte leere Seite durch genau passenden Abschluss vermeiden
-  if (seiten.length > 1 && !seite.zeilen.length) seiten.pop();
+  // Seitenende vor einem Seitenwechsel entwerten (Zeiger y gehört zur letzten Seite)
+  seiten.forEach((s, i) => {
+    const letzte = s.zeilen.at(-1);
+    const ende = letzte ? letzte.y + letzte.h : TABELLE.kopfUnten;
+    const istLetzte = i === seiten.length - 1;
+    if (TABELLE.unten - ende > SCHLITZ && (!istLetzte || abgeschlossen(etb))) s.entwertetAb = ende;
+  });
   return seiten;
 }
 

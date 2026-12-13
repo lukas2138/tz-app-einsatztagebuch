@@ -172,6 +172,12 @@ function anlageHtml(e: Eintrag, a: Anlage, i: number): string {
   return `<span class="anl"><a href="#" data-anlage="${esc(a.h)}" data-name="${esc(a.name)}">${esc(anlagenNr(e.nr, i))}: ${esc(a.name)}</a> <small>(${groesseText(a.groesse)})</small></span>`;
 }
 
+/** TThhmmMMMJJ mit fetter Uhrzeit */
+function zeitHtml(iso: string): string {
+  const t = taktisch(iso);
+  return `${t.slice(0, 2)}<b>${t.slice(2, 6)}</b>${t.slice(6)}`;
+}
+
 function sigHtml(s: Unterschrift): string {
   const bild = s.bild ? `<img src="${esc(s.bild)}" alt="Unterschrift ${esc(s.name)}">` : '<span class="sig-frei" title="Unterschrift auf dem Ausdruck"></span>';
   return `<span class="sig"><small>${esc(s.rolle)}:</small>${bild}<span>${esc(s.name)}${s.funktion ? ` (${esc(s.funktion)})` : ''}</span></span>`;
@@ -190,15 +196,17 @@ async function tabelleRendern(): Promise<void> {
   let letzteSeite = 1;
   for (const e of etb.eintraege) {
     const s = seiteVon.get(e.nr) ?? letzteSeite;
-    if (s !== letzteSeite) {
-      html += `<tr class="seitenwechsel"><td colspan="4">– Seite ${s} –</td></tr>`;
-      letzteSeite = s;
+    while (s > letzteSeite) {
+      letzteSeite++;
+      const erste = seiten[letzteSeite - 1]?.zeilen[0];
+      const forts = erste?.fortsetzung ? ` · beginnt mit Fortsetzung von Lfd. Nr. ${erste.eintrag.nr}` : '';
+      html += `<tr class="seitenwechsel"><td colspan="4">– Seite ${letzteSeite}${forts} –</td></tr>`;
     }
     const vermerk = VERMERK[e.art](e);
     const korrigiert = (hw.get(e.nr) ?? []).some((t) => t.startsWith('korrigiert'));
     html += `<tr class="zeile${gewaehlt === e.nr ? ' gewaehlt' : ''}${korrigiert ? ' korrigiert' : ''}" data-nr="${e.nr}">
       <td class="nr">${e.nr}</td>
-      <td class="zeit" title="${esc(klartext(e.zeit))}">${taktisch(e.zeit)}</td>
+      <td class="zeit" title="${esc(klartext(e.zeit))}">${zeitHtml(e.zeit)}</td>
       <td class="text">${vermerk ? `<span class="vermerk">${esc(vermerk)}</span>` : ''}${esc(e.text)}${e.sig.map(sigHtml).join('')}</td>
       <td class="bem">${esc(e.bem)}${e.anlagen.map((a, i) => anlageHtml(e, a, i)).join('')}${(hw.get(e.nr) ?? [])
         .map((t) => `<span class="hinweis-zeile">${esc(t)}</span>`)
@@ -743,7 +751,7 @@ $('qrl-uebernehmen').addEventListener('click', () => {
 
 // Uhr im Formular (zeigt, welche Datum-Zeit-Gruppe der nächste Eintrag erhält)
 const uhr = (): void => {
-  $('neu-uhr').textContent = taktisch(new Date());
+  $('neu-uhr').innerHTML = zeitHtml(new Date().toISOString());
 };
 uhr();
 setInterval(uhr, 1000);
