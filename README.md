@@ -7,6 +7,9 @@ alles läuft im Browser, kein Login, kein Server, keine Cloud.
 
 ## Funktionen
 
+Die ausführliche Bedienungsanleitung steht in der App unter **„? Anleitung“** (`anleitung.html`).
+**Sie wird bei jeder Änderung der App mit angepasst** (siehe `CLAUDE.md`).
+
 - **Kopf wie Vorlage**: Feld *Einsatz*; *Datum* oben rechts wird beim ersten Ausfüllen von *Einsatz*
   automatisch im Format `TTMMMJJ` gesetzt (z. B. `13DEZ26`). *Seite x von y* wird automatisch gezählt.
   Einsatz und Datum sind ab dem ersten Eintrag festgeschrieben.
@@ -53,6 +56,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | Pfad | Inhalt |
 |---|---|
 | `index.html`, `src/style.css` | Oberfläche (Design wie TZ-App Schadenkonten) |
+| `anleitung.html` | Anleitung – bei jeder Änderung mitpflegen |
 | `src/main.ts` | Bedienung |
 | `src/etb.ts` | Fachlogik: Eintragen, Korrektur, Übergabe/Abschluss, Zusammenführen |
 | `src/kette.ts` | Prüfkette (SHA-256) |

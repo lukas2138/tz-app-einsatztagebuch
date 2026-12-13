@@ -188,3 +188,19 @@ kbd { font: .7rem ui-monospace, monospace; border: 1px solid var(--linie); borde
 .teilen-datei { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: var(--radius); padding: .7rem; display: grid; gap: .5rem; justify-items: start; }
 .teilen-datei p { font-size: .85rem; }
 .teilen-warnung { color: #92400e; font-weight: 600; }
+
+/* Anleitung */
+.anleitung { display: grid; gap: 1rem; }
+.anleitung .karte { margin: 0; scroll-margin-top: 4.5rem; }
+.anleitung h3 { font-size: .95rem; margin: 1rem 0 .3rem; }
+.anleitung ul, .anleitung ol { padding-left: 1.3rem; margin: .4rem 0; }
+.anleitung li { margin: .2rem 0; }
+.anleitung p { margin: .4rem 0; }
+.anleitung code { font-size: .88em; background: var(--flaeche); padding: 0 .25rem; border-radius: 3px; }
+.anleitung .inhalt { columns: 2 16rem; }
+.vergleich { width: 100%; border-collapse: collapse; font-size: .88rem; margin: .5rem 0; }
+.vergleich th, .vergleich td { border: 1px solid var(--linie); padding: .35rem .5rem; text-align: left; vertical-align: top; }
+.vergleich th { background: var(--flaeche); }
+@media print {
+  .anleitung-druck .kopf, .anleitung-druck .fuss { display: none; }
+}

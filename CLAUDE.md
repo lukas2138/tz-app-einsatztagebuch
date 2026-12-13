@@ -1,0 +1,19 @@
+# Regeln für Änderungen an tz-app-einsatztagebuch
+
+## Anleitung immer mitpflegen (verbindlich, Issue #6)
+
+`anleitung.html` beschreibt die Nutzung und alle Möglichkeiten der App. **Bei jeder Änderung** an Funktionen,
+Bedienung, Knopf- oder Feldbeschriftungen, Formaten, PDF-Ausgabe, Weitergabe/Einlesen, Grenzen (Größen, Dateitypen)
+oder Verhalten **wird `anleitung.html` im selben Commit angepasst**. Die Anleitung darf nie etwas beschreiben, das es
+nicht (mehr) gibt, und muss jede neue Funktion enthalten. Danach `README.md` auf Stimmigkeit prüfen.
+
+Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests, Build).
+
+## Weitere Arbeitsweise
+
+- Vom Nutzer im Chat genannte Issues als GitHub-Issue im Repo anlegen und mit `Fixes #n` im Commit schließen.
+- Sprache in Oberfläche, Anleitung, Commits und Issues: Deutsch.
+- `npm run build` (Typprüfung + Tests + Build) muss vor dem Push durchlaufen.
+- Link und QR-Code verwenden die feste Adresse `https://einsatztagebuch.tz-lehrte.de/` (`src/codec.ts`, `APP_ADRESSE`).
+- Grundsätze der App: Einträge sind unveränderlich (Korrekturen nur als neue Einträge), Daten bleiben lokal,
+  PDF nach Vorlage „Einsatztagebuch 12/2000“ ohne beschreibbaren Leerraum.

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anleitung – Einsatztagebuch</title>
+  <meta name="theme-color" content="#003399">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="anleitung-druck">
+  <!--
+    PFLEGEHINWEIS: Diese Anleitung beschreibt den aktuellen Stand der App.
+    Bei JEDER Änderung an Funktionen, Bedienung, Knöpfen, Texten, PDF-Ausgabe oder Weitergabe
+    ist diese Datei im selben Commit mit anzupassen (siehe CLAUDE.md).
+  -->
+  <header class="kopf">
+    <a class="knopf-start" href="./">←&nbsp;Zur App</a>
+    <a class="knopf-start nur-breit" href="https://lukas2138.github.io/tz-app-startseite/">Alle Apps</a>
+    <h1>Anleitung</h1>
+    <button class="knopf-start" onclick="window.print()" style="margin-left:auto">⎙ Drucken</button>
+  </header>
+
+  <main class="textseite anleitung">
+    <section class="karte">
+      <h2>Inhalt</h2>
+      <ol class="inhalt">
+        <li><a href="#ueberblick">Überblick</a></li>
+        <li><a href="#beginnen">Einsatztagebuch beginnen</a></li>
+        <li><a href="#eintragen">Eintragen</a></li>
+        <li><a href="#korrektur">Korrigieren („Ändern“)</a></li>
+        <li><a href="#anlagen">Anlagen</a></li>
+        <li><a href="#uebergabe">Übergabe und Abschluss</a></li>
+        <li><a href="#pdf">PDF und Drucken</a></li>
+        <li><a href="#weitergabe">Weitergeben und auf einem anderen Gerät weiterführen</a></li>
+        <li><a href="#pruefkette">Prüfkette</a></li>
+        <li><a href="#liste">Mehrere Einsatztagebücher, Sicherung, Löschen</a></li>
+        <li><a href="#wichtig">Wichtig zu wissen</a></li>
+      </ol>
+    </section>
+
+    <section class="karte" id="ueberblick">
+      <h2>1. Überblick</h2>
+      <p>Mit der App wird ein <strong>Einsatztagebuch (ETB)</strong> nach der Vorlage „Einsatztagebuch 12/2000“ geführt:
+        Kopf mit <em>Einsatz</em>, <em>Datum</em> und <em>Seite</em>, darunter die Spalten <em>Lfd. Nr</em>,
+        <em>Datum / Uhrzeit</em>, <em>Darstellung der Ereignisse</em> und <em>Bemerkungen</em>.</p>
+      <ul>
+        <li>Alle Daten bleiben <strong>lokal auf dem Gerät</strong> im Browser – kein Login, kein Server.</li>
+        <li>Die App funktioniert nach dem ersten Aufruf auch <strong>ohne Internet</strong> und lässt sich über das Browser-Menü
+          („Zum Startbildschirm hinzufügen“ bzw. „App installieren“) wie eine App installieren.</li>
+        <li><strong>Eingetragenes ist unveränderlich.</strong> Korrekturen, nachgereichte Anlagen, Übergaben und der Abschluss
+          sind jeweils eigene, neue Einträge.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="beginnen">
+      <h2>2. Einsatztagebuch beginnen</h2>
+      <ol>
+        <li>Oben rechts auf <strong>„+ Neues Einsatztagebuch“</strong> tippen (beim ersten Start ist schon ein leeres ETB offen).</li>
+        <li>Das Feld <strong>„Einsatz“</strong> ausfüllen, z. B. „Sturmschaden Lehrte, Bahnhofstraße 12“.</li>
+        <li>Sobald „Einsatz“ ausgefüllt ist, wird <strong>„Datum“</strong> automatisch im Format <code>TTMMMJJ</code> gesetzt,
+          z. B. <code>13DEZ26</code>.</li>
+        <li><strong>„Seite“</strong> zählt die App selbst – sie zeigt, wie viele Seiten das ETB in der PDF hat.</li>
+      </ol>
+      <p class="hinweis">🔒 Nach dem ersten Eintrag sind „Einsatz“ und „Datum“ festgeschrieben und lassen sich nicht mehr ändern.</p>
+    </section>
+
+    <section class="karte" id="eintragen">
+      <h2>3. Eintragen</h2>
+      <ol>
+        <li>Unter <strong>„Neuer Eintrag“</strong> den Text in <em>Darstellung der Ereignisse</em> schreiben
+          (Lagemeldung, Funkspruch, Auftrag, Entscheidung …), bei Bedarf <em>Bemerkungen</em> ergänzen.</li>
+        <li>Auf <strong>„Eintragen als Lfd. Nr. …“</strong> tippen – oder am Rechner <kbd>Strg</kbd>+<kbd>Enter</kbd>.</li>
+      </ol>
+      <ul>
+        <li>Die <strong>Lfd. Nr.</strong> wird automatisch fortlaufend vergeben.</li>
+        <li><strong>Datum / Uhrzeit</strong> wird beim Eintragen automatisch gesetzt, in taktischer Form <code>TThhmmMMMJJ</code>,
+          z. B. 13<strong>1534</strong>DEZ26 – die Uhrzeit (hhmm) steht fett. Grundlage ist die Uhr des Geräts.
+          Oben rechts im Eingabefeld läuft die aktuelle Zeit mit.</li>
+        <li>Ein angefangener, noch nicht eingetragener Text bleibt erhalten, auch wenn die Seite neu geladen wird.</li>
+        <li>Mit einem Tipp auf einen Eintrag in der Liste <strong>„Einträge“</strong> wird er ausgewählt (für „Ändern“ und
+          „Anlage nachreichen“). In der Liste ist markiert, wo eine neue Seite der PDF beginnt.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="korrektur">
+      <h2>4. Korrigieren („Ändern“)</h2>
+      <p>Ein eingetragener Eintrag kann nicht verändert oder gelöscht werden. So wird korrigiert:</p>
+      <ol>
+        <li>Den Eintrag in der Liste antippen.</li>
+        <li><strong>„✎ Ändern“</strong> tippen. Der bisherige Text wird ins Eingabefeld übernommen.</li>
+        <li>Text berichtigen und eintragen.</li>
+      </ol>
+      <p>Es entsteht ein <strong>neuer Eintrag</strong> mit eigener Lfd. Nr. und dem Vermerk
+        <strong>„KORREKTUR zu Lfd. Nr. n“</strong>. Der ursprüngliche Eintrag bleibt unverändert stehen; in seinen Bemerkungen
+        erscheint „korrigiert durch Lfd. Nr. m“. „✕ Abbrechen“ im gelben Hinweis bricht die Korrektur ab.</p>
+    </section>
+
+    <section class="karte" id="anlagen">
+      <h2>5. Anlagen</h2>
+      <ul>
+        <li>Beim Eintragen über <strong>„📎 Anlage“</strong> (beliebige Datei, z. B. PDF) oder <strong>„📷 Foto“</strong>
+          (Kamera) Dateien hinzufügen. Sie gehören zur Lfd. Nr. des Eintrags und heißen <code>Anl. 4.1</code>,
+          <code>Anl. 4.2</code> … (= 1. und 2. Anlage zu Lfd. Nr. 4). Sie stehen in der Spalte <em>Bemerkungen</em>.</li>
+        <li><strong>Nachreichen:</strong> Eintrag auswählen → <strong>„📎 Anlage nachreichen“</strong>. Das ergibt einen neuen
+          Eintrag „ANLAGE nachgereicht zu Lfd. Nr. n“; beim ursprünglichen Eintrag erscheint ein Verweis.</li>
+        <li>Ein Tipp auf die Anlage in der Liste öffnet sie.</li>
+        <li>Große Fotos werden automatisch auf höchstens 2000 Pixel Kantenlänge verkleinert. Eine einzelne Datei darf höchstens 25&nbsp;MB groß sein.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="uebergabe">
+      <h2>6. Übergabe und Abschluss</h2>
+      <h3>Übergabe („⇄ Übergabe“)</h3>
+      <p>Wenn das ETB an eine andere Person übergeben wird: Name und Funktion der bisher führenden und der übernehmenden Person
+        eintragen, jeweils im <strong>Unterschriftenfeld</strong> mit Finger, Stift oder Maus unterschreiben, optional einen
+        Vermerk ergänzen. Die Übergabe wird als eigener Eintrag „ÜBERGABE des Einsatztagebuchs“ eingetragen. Oben im ETB steht
+        danach „Geführt von: …“.</p>
+      <h3>Abschluss („✔ Abschluss“)</h3>
+      <p>Name und Funktion der Person, die das ETB geführt hat, eintragen und unterschreiben. Der Abschluss ist der letzte
+        Eintrag; <strong>danach sind keine weiteren Einträge möglich</strong>.</p>
+      <p class="hinweis">Bleibt ein Unterschriftenfeld leer, steht in der PDF eine freie Unterschriftslinie – zum Unterschreiben
+        auf dem Ausdruck. „Leeren“ löscht eine begonnene Unterschrift.</p>
+    </section>
+
+    <section class="karte" id="pdf">
+      <h2>7. PDF und Drucken</h2>
+      <ul>
+        <li><strong>„⤓ PDF“</strong> speichert das ETB als PDF (A4 hoch, nach Vorlage). <strong>„⎙ Drucken“</strong> öffnet
+          dieselbe PDF zum Drucken.</li>
+        <li>Die Zeilen wachsen mit dem Text. Passt ein Eintrag nicht mehr ganz auf eine Seite, beginnt er dort und läuft auf der
+          nächsten Seite als „(Forts.)“ weiter – es bleibt <strong>kein leerer, beschreibbarer Platz</strong> zwischen Einträgen.</li>
+        <li>Platz am Seitenende, der nicht mehr genutzt werden kann, wird <strong>grau ausgefüllt und mit einer Z-Linie
+          entwertet</strong> („Fortsetzung auf Seite n“).</li>
+        <li>Solange das ETB offen ist, hat die letzte Seite leere Zeilen wie der Vordruck. <strong>Nach dem Abschluss</strong>
+          werden alle leeren Zeilen grau ausgefüllt und durchgestrichen („Ende des Einsatztagebuchs – keine weiteren
+          Eintragungen“), damit nichts nachgetragen werden kann – auch nicht handschriftlich.</li>
+        <li>Mit <strong>„Anlagen an PDF anhängen“</strong> kommen die Anlagen hinter das ETB: Bilder je eine Seite, PDF-Anlagen
+          mit allen Seiten, jeweils mit Kopfzeile „Anl. n.m zu Lfd. Nr. n“. Andere Dateitypen werden nur in den Bemerkungen
+          genannt.</li>
+        <li>In der Fußzeile stehen Stand und die Prüfsumme des letzten Eintrags (siehe <a href="#pruefkette">Prüfkette</a>).</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="weitergabe">
+      <h2>8. Weitergeben und auf einem anderen Gerät weiterführen</h2>
+      <p>Ein weitergegebenes ETB kann auf dem anderen Gerät <strong>weitergeführt</strong> werden. Drei Wege:</p>
+      <table class="vergleich">
+        <thead><tr><th>Weg</th><th>enthält</th><th>geeignet für</th></tr></thead>
+        <tbody>
+          <tr><td><strong>ETB-Datei</strong><br><small>„⤓ ETB-Datei“, „↗ ETB-Datei teilen …“</small></td>
+            <td>alles: Einträge, Unterschriften, <strong>Anlagen</strong></td>
+            <td><strong>Hauptweg</strong>, vor allem mit Anlagen – per AirDrop, Nearby Share, Messenger, E-Mail oder USB-Stick</td></tr>
+          <tr><td><strong>Link</strong><br><small>„▦ Link &amp; QR-Code“</small></td>
+            <td>Einträge und Unterschriften, <strong>keine Anlagen</strong></td>
+            <td>schnell per Messenger oder E-Mail</td></tr>
+          <tr><td><strong>QR-Code</strong><br><small>„▦ Link &amp; QR-Code“</small></td>
+            <td>Einträge, <strong>keine Unterschriftsbilder, keine Anlagen</strong></td>
+            <td>Gerät zu Gerät ohne Netz, oder ausgedruckt („QR-Codes als PDF“)</td></tr>
+        </tbody>
+      </table>
+      <h3>Senden</h3>
+      <ul>
+        <li>Hat das ETB Anlagen, steht im Dialog „Link &amp; QR-Code“ oben <strong>„ETB-Datei teilen (mit allen Anlagen)“</strong>.
+          Auf dem Handy öffnet sich das Teilen-Menü; geht das nicht, wird die Datei gespeichert und kann dann weitergegeben werden.
+          Je nach Browser heißt die Datei <code>….etb.json</code> oder <code>….etb.txt</code> – der Inhalt ist derselbe.</li>
+        <li>Im Dialog „Link &amp; QR-Code“: <strong>„Link kopieren“</strong>, <strong>„Link teilen …“</strong> (Teilen-Menü des
+          Handys), <strong>„QR-Code als PNG“</strong> (Bild des angezeigten Codes) und <strong>„QR-Codes als PDF“</strong>
+          (alle Codes zum Ausdrucken).</li>
+        <li>Bei vielen Einträgen wird das ETB auf <strong>mehrere QR-Codes</strong> verteilt („Code 1 von 3“ – mit ‹ › blättern).
+          Alle Codes nacheinander einlesen.</li>
+        <li>Link und QR-Code verweisen auf <code>https://einsatztagebuch.tz-lehrte.de/</code>. Die Daten stehen hinter dem „#“
+          und werden nicht an einen Server übertragen.</li>
+      </ul>
+      <h3>Empfangen</h3>
+      <ul>
+        <li><strong>Link:</strong> einfach öffnen – das ETB wird übernommen.</li>
+        <li><strong>QR-Code:</strong> in der Liste (☰ auf dem Handy) <strong>„▦ QR-Code einlesen“</strong> → <strong>„Kamera starten“</strong>
+          oder <strong>„Foto/Bild wählen“</strong> (Foto oder Screenshot eines Codes). Bei mehreren Codes zeigt die App, wie viele schon gelesen sind. Dann „Übernehmen“.</li>
+        <li><strong>ETB-Datei:</strong> in der Liste <strong>„⤒ ETB-Datei einlesen“</strong>.</li>
+        <li><strong>Fehlende Anlagen:</strong> Wurde per Link oder QR-Code übernommen, steht oben „n Anlagen fehlen auf diesem
+          Gerät“. Mit <strong>„⤒ Anlagen nachladen“</strong> und der ETB-Datei vom anderen Gerät werden sie ergänzt.</li>
+      </ul>
+      <h3>Was beim erneuten Einlesen passiert</h3>
+      <ul>
+        <li>Ist das ETB auf dem Gerät noch nicht vorhanden, wird es angelegt.</li>
+        <li>Ist es vorhanden und das eingelesene ist weiter fortgeschrieben, werden <strong>nur die neuen Einträge ergänzt</strong>.</li>
+        <li>Wurde dasselbe ETB auf beiden Geräten <strong>getrennt</strong> weitergeführt, wird die eingelesene Fassung als
+          eigenes ETB abgelegt. Es wird nie etwas überschrieben.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="pruefkette">
+      <h2>9. Prüfkette</h2>
+      <p>Jeder Eintrag ist über eine Prüfsumme (SHA-256) mit dem vorigen verkettet; Anlagen und Unterschriften sind darin enthalten.
+        Oben im ETB zeigt die App <strong>„✓ Prüfkette in Ordnung“</strong>. Wurden gespeicherte Daten außerhalb der App
+        verändert, gelöscht oder umsortiert, erscheint <strong>„⚠ Ab Lfd. Nr. n verändert“</strong>. Die Prüfung läuft auch
+        beim Einlesen eines weitergegebenen ETB.</p>
+    </section>
+
+    <section class="karte" id="liste">
+      <h2>10. Mehrere Einsatztagebücher, Sicherung, Löschen</h2>
+      <ul>
+        <li>Links (auf dem Handy über <strong>☰</strong>) stehen alle ETB auf dem Gerät; antippen zum Öffnen.</li>
+        <li><strong>„⤓ Alle als Datei sichern“</strong> speichert alle ETB mit Anlagen in einer Datei; einlesen über
+          „⤒ ETB-Datei einlesen“.</li>
+        <li><strong>„Vom Gerät löschen“</strong> entfernt das geöffnete ETB mit allen Anlagen von diesem Gerät (nach Rückfrage;
+          dort kann mit <strong>„ETB-Datei sichern“</strong> vorher noch eine Datei gespeichert werden). Weitergegebene Fassungen auf anderen Geräten bleiben erhalten.</li>
+        <li><strong>„← Alle Apps“</strong> führt zur Übersicht der TZ-Apps.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="wichtig">
+      <h2>11. Wichtig zu wissen</h2>
+      <ul>
+        <li>Die Daten liegen <strong>nur im Browser dieses Geräts</strong>. Werden die Browserdaten bzw. „Websitedaten“
+          gelöscht oder wird im privaten Modus gearbeitet, sind sie weg. Deshalb regelmäßig als ETB-Datei oder PDF sichern.</li>
+        <li>Datum und Uhrzeit kommen von der Uhr des Geräts – sie sollte richtig gehen. Ein neuer Eintrag bekommt nie eine
+          frühere Zeit als der vorige.</li>
+        <li>Über „Zum Startbildschirm hinzufügen“ bleibt die App auch offline schnell erreichbar.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="fuss">
+    <a href="./">Einsatztagebuch</a> ·
+    <a href="https://github.com/lukas2138/tz-app-einsatztagebuch" target="_blank" rel="noopener">Quellcode</a> ·
+    <a href="impressum.html">Impressum</a>
+  </footer>
+</body>
+</html>
