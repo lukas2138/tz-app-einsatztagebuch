@@ -36,6 +36,8 @@ alles läuft im Browser, kein Login, kein Server, keine Cloud.
     als PNG oder als PDF zum Ausdrucken; Einlesen per Kamera oder Foto
   - **ETB-Datei** (`.etb.json`): **Hauptweg bei Anlagen** – vollständig mit Anlagen; auf dem Handy direkt „teilen“
     (AirDrop, Nearby Share, Messenger, E-Mail). Im Dialog „Link & QR-Code“ steht sie vorn, sobald das ETB Anlagen hat.
+    Die Datei wird vorab vorbereitet (das Teilen-Menü muss direkt aus dem Klick kommen). Browser, die `.json` nicht teilen
+    (u. a. Chrome), bekommen denselben Inhalt als `.etb.txt`; beide Endungen lassen sich einlesen.
   - Wurde per Link/QR-Code übernommen, zeigt die App „n Anlagen fehlen auf diesem Gerät“; über **„Anlagen nachladen“**
     werden sie aus einer ETB-Datei ergänzt (neue Einträge in der Datei werden mit übernommen).
   - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf

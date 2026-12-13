@@ -26,7 +26,7 @@
       <div class="liste-aktionen">
         <h3>Weitergabe empfangen</h3>
         <button class="knopf" id="btn-qr-lesen">▦ QR-Code einlesen</button>
-        <label class="knopf">⤒ ETB-Datei einlesen<input type="file" id="datei-import" accept="application/json,.json,.etb" hidden></label>
+        <label class="knopf">⤒ ETB-Datei einlesen<input type="file" id="datei-import" accept="application/json,.json,.etb,text/plain,.txt" hidden></label>
         <h3>Sicherung</h3>
         <button class="knopf" id="btn-alle-sichern">⤓ Alle als Datei sichern</button>
         <p class="hinweis">Eingelesene Einsatztagebücher können auf diesem Gerät weitergeführt werden. Ist dasselbe ETB schon vorhanden, werden nur die neuen Einträge ergänzt.</p>
@@ -52,7 +52,7 @@
           <span class="marke grau" id="fuehrung" hidden></span>
           <span class="marke ende" id="abgeschlossen" hidden>Abgeschlossen</span>
           <span class="marke warn" id="anl-fehlt" hidden></span>
-          <label class="knopf klein" id="anl-nachladen" hidden title="ETB-Datei vom anderen Gerät einlesen – ergänzt die fehlenden Anlagen">⤒ Anlagen nachladen<input type="file" id="anl-nachladen-datei" accept="application/json,.json,.etb" hidden></label>
+          <label class="knopf klein" id="anl-nachladen" hidden title="ETB-Datei vom anderen Gerät einlesen – ergänzt die fehlenden Anlagen">⤒ Anlagen nachladen<input type="file" id="anl-nachladen-datei" accept="application/json,.json,.etb,text/plain,.txt" hidden></label>
         </div>
       </section>
 

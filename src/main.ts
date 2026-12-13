@@ -220,6 +220,7 @@ async function tabelleRendern(): Promise<void> {
   void pruefungAnzeigen(etb, lauf);
   void fehlendeAnlagenMarkieren(lauf);
   void anlagenStatus(etb, lauf);
+  teilenVorbereiten();
 }
 
 async function pruefungAnzeigen(etb: Etb, lauf: number): Promise<void> {
@@ -658,33 +659,104 @@ btnDrucken.addEventListener('click', () => {
 const btnDatei = $<HTMLButtonElement>('btn-datei');
 btnDatei.addEventListener('click', () => void mitKnopf(btnDatei, async () => herunterladen(await dateiBlob(), dateiName(aktiv, '.etb.json'))));
 
+// Teilen über das Teilen-Menü des Geräts (Web Share API).
+// Zwei Stolpersteine: (1) navigator.share() muss unmittelbar aus dem Klick heraus aufgerufen werden –
+// wird die Datei erst danach (asynchron) erzeugt, lehnt der Browser mit „Permission denied“ ab.
+// Deshalb wird die Datei vorab vorbereitet. (2) Chrome & Co. teilen nur bestimmte Dateitypen;
+// .json gehört nicht dazu, Text (.txt) schon. Der Inhalt ist in beiden Fällen dieselbe ETB-Datei.
+
+const teilenMoeglich = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
+
+function teilbareDatei(blob: Blob, basisName: string): File | null {
+  if (!teilenMoeglich) return null;
+  const kandidaten = [
+    new File([blob], basisName + '.etb.json', { type: 'application/json' }),
+    new File([blob], basisName + '.etb.txt', { type: 'text/plain' }),
+  ];
+  for (const f of kandidaten) {
+    try {
+      if (navigator.canShare({ files: [f] })) return f;
+    } catch {
+      /* nächster Versuch */
+    }
+  }
+  return null;
+}
+
 const dateiTeilbar = ((): boolean => {
   try {
-    return !!navigator.canShare?.({ files: [new File(['{}'], 'test.json', { type: 'application/json' })] });
+    return !!teilbareDatei(new Blob(['{}']), 'test');
   } catch {
     return false;
   }
 })();
 
-/** ETB-Datei über das Teilen-Menü des Geräts weitergeben, sonst herunterladen. */
-async function dateiTeilenOderSpeichern(): Promise<void> {
-  const blob = await dateiBlob();
-  const name = dateiName(aktiv, '.etb.json');
-  if (!dateiTeilbar) {
-    herunterladen(blob, name);
-    melden('ETB-Datei gespeichert – jetzt an das andere Gerät weitergeben (z. B. E-Mail, Messenger, USB-Stick).', 6000);
-    return;
+/** Vorbereitete ETB-Datei je Stand (Kennung + letzte Prüfsumme) */
+let vorbereitet: { schluessel: string; blob: Promise<Blob> } | null = null;
+const standSchluessel = (etb: Etb): string => `${etb.id}:${etb.eintraege.length}:${etb.eintraege.at(-1)?.h ?? ''}`;
+
+function dateiVorbereiten(): Promise<Blob> {
+  const schluessel = standSchluessel(aktiv);
+  if (vorbereitet?.schluessel !== schluessel) {
+    const blob = dateiErzeugen([aktiv]).then((r) => r.blob);
+    vorbereitet = { schluessel, blob };
+    blob.catch(() => {
+      if (vorbereitet?.schluessel === schluessel) vorbereitet = null;
+    });
   }
-  try {
-    await navigator.share({ files: [new File([blob], name, { type: 'application/json' })], title: `Einsatztagebuch – ${aktiv.einsatz}` });
-  } catch (e) {
-    if ((e as Error).name !== 'AbortError') throw e;
+  return vorbereitet.blob;
+}
+
+let fertigeDatei: { schluessel: string; blob: Blob } | null = null;
+/** Datei im Hintergrund erzeugen, damit sie beim Klick sofort bereitsteht. */
+function teilenVorbereiten(): void {
+  if (!dateiTeilbar || !aktiv.eintraege.length) return;
+  const schluessel = standSchluessel(aktiv);
+  if (fertigeDatei?.schluessel === schluessel) return;
+  dateiVorbereiten()
+    .then((blob) => {
+      if (standSchluessel(aktiv) === schluessel) fertigeDatei = { schluessel, blob };
+    })
+    .catch(() => undefined);
+}
+
+function dateiSpeichernMitHinweis(blob: Blob, grund?: string): void {
+  herunterladen(blob, dateiName(aktiv, '.etb.json'));
+  melden(
+    (grund ? grund + ' ' : '') + 'ETB-Datei gespeichert – jetzt an das andere Gerät weitergeben (z. B. E-Mail, Messenger, USB-Stick).',
+    7000
+  );
+}
+
+/** ETB-Datei über das Teilen-Menü des Geräts weitergeben, sonst herunterladen. Muss direkt im Klick aufgerufen werden. */
+function dateiTeilenOderSpeichern(): Promise<void> {
+  const schluessel = standSchluessel(aktiv);
+  const basisName = dateiName(aktiv, '');
+  const titel = `Einsatztagebuch – ${aktiv.einsatz}`;
+  const bereit = fertigeDatei?.schluessel === schluessel ? fertigeDatei.blob : null;
+  const datei = bereit ? teilbareDatei(bereit, basisName) : null;
+  if (datei) {
+    // ohne vorheriges await – sonst verfällt die Nutzeraktion
+    return navigator.share({ files: [datei], title: titel }).catch((e: unknown) => {
+      const name = (e as Error).name;
+      if (name === 'AbortError') return;
+      if (name === 'NotAllowedError' || name === 'DataError' || name === 'TypeError') {
+        dateiSpeichernMitHinweis(bereit as Blob, 'Teilen wurde vom Browser abgelehnt.');
+        return;
+      }
+      throw e;
+    });
   }
+  // Datei noch nicht fertig oder Teilen nicht möglich → erzeugen und speichern
+  return dateiVorbereiten().then((blob) =>
+    dateiSpeichernMitHinweis(blob, dateiTeilbar ? 'Die Datei war noch nicht fertig vorbereitet.' : undefined)
+  );
 }
 
 const btnDateiTeilen = $<HTMLButtonElement>('btn-datei-teilen');
 btnDateiTeilen.hidden = !dateiTeilbar;
 btnDateiTeilen.addEventListener('click', () => void mitKnopf(btnDateiTeilen, dateiTeilenOderSpeichern));
+btnDateiTeilen.addEventListener('pointerenter', teilenVorbereiten);
 const btnTeilenDatei = $<HTMLButtonElement>('btn-teilen-datei');
 btnTeilenDatei.textContent = dateiTeilbar ? '↗ ETB-Datei teilen (mit allen Anlagen)' : '⤓ ETB-Datei speichern (mit allen Anlagen)';
 btnTeilenDatei.addEventListener('click', () => void mitKnopf(btnTeilenDatei, dateiTeilenOderSpeichern));
