@@ -1,0 +1,787 @@
+import './style.css';
+import { anlageAufnehmen, dateiAnlagenUebernehmen, dateiErzeugen, groesseText } from './anlagen';
+import { TeileSammler, dateiLesen, linkFuer, lesen, qrInhalte, type Teil } from './codec';
+import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag } from './etb';
+import { pruefen } from './kette';
+import { VERMERK, hinweise, seiteJeEintrag } from './layout';
+import { dateiName, pdfErzeugen, seitenBerechnen } from './pdf';
+import { herunterladen, qrPdf, qrPngSpeichern, qrSvg } from './qr';
+import { KameraLeser, codeAusDatei, kameraVerfuegbar } from './qrleser';
+import * as speicher from './speicher';
+import type { Anlage, Eintrag, Etb, Unterschrift } from './typen';
+import { Unterschriftenfeld } from './unterschrift';
+import { datumTaktisch, klartext, taktisch } from './zeit';
+
+// ---------- Hilfen ----------
+
+function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Element #${id} fehlt`);
+  return el as T;
+}
+
+const esc = (s: string): string =>
+  s.replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z] ?? z);
+
+let meldungZeit = 0;
+function melden(text: string, dauer = 3500): void {
+  const m = $('meldung');
+  m.textContent = text;
+  m.classList.add('sichtbar');
+  clearTimeout(meldungZeit);
+  meldungZeit = window.setTimeout(() => m.classList.remove('sichtbar'), dauer);
+}
+
+function fehler(e: unknown): void {
+  melden(e instanceof Error ? e.message : String(e), 6000);
+}
+
+/** Führt eine Aktion aus, sperrt dabei den Knopf und meldet Fehler. */
+async function mitKnopf(knopf: HTMLButtonElement, f: () => Promise<void>): Promise<void> {
+  if (knopf.disabled) return;
+  knopf.disabled = true;
+  try {
+    await f();
+  } catch (e) {
+    fehler(e);
+  } finally {
+    knopf.disabled = false;
+  }
+}
+
+const AKTIV_SCHLUESSEL = 'tz-einsatztagebuch-aktiv';
+const ENTWURF = (id: string): string => `tz-einsatztagebuch-entwurf-${id}`;
+const LETZTE_PERSON = 'tz-einsatztagebuch-person';
+
+// ---------- Zustand ----------
+
+type Modus = { art: 'eintrag' } | { art: 'korrektur' | 'anlage'; bezug: number };
+
+let aktiv: Etb;
+let gewaehlt: number | null = null;
+let modus: Modus = { art: 'eintrag' };
+let neueAnlagen: Anlage[] = [];
+let renderLauf = 0;
+
+// ---------- Liste ----------
+
+function listeRendern(): void {
+  const ul = $('etbs');
+  const etbs = speicher.alle().sort((a, b) => (b.geaendert ?? b.erstellt).localeCompare(a.geaendert ?? a.erstellt));
+  ul.innerHTML = '';
+  if (!etbs.length) ul.innerHTML = '<li class="leer">Noch keine Einsatztagebücher.</li>';
+  for (const e of etbs) {
+    const li = document.createElement('li');
+    const zu = abgeschlossen(e);
+    li.innerHTML = `<button class="eintrag-liste${e.id === aktiv.id ? ' aktiv' : ''}">
+        <span class="liste-symbol${zu ? ' zu' : ''}">ETB</span>
+        <span class="liste-text"><strong>${esc(e.einsatz || '(ohne Bezeichnung)')}</strong>
+        <small>${e.beginn ? datumTaktisch(e.beginn) + ' · ' : ''}${e.eintraege.length} Eintr.${zu ? ' · abgeschlossen' : ''}</small></span>
+      </button>`;
+    li.querySelector('button')?.addEventListener('click', () => {
+      laden(e.id);
+      document.body.classList.remove('liste-offen');
+    });
+    ul.appendChild(li);
+  }
+}
+
+// ---------- Laden / Anzeigen ----------
+
+function laden(id: string): void {
+  const etb = speicher.hole(id);
+  if (!etb) return;
+  aktiv = etb;
+  localStorage.setItem(AKTIV_SCHLUESSEL, id);
+  gewaehlt = null;
+  modus = { art: 'eintrag' };
+  neueAnlagen = [];
+  const entwurf = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(ENTWURF(id)) ?? 'null') as { text?: string; bem?: string } | null;
+    } catch {
+      return null;
+    }
+  })();
+  $<HTMLTextAreaElement>('f-text').value = entwurf?.text ?? '';
+  $<HTMLInputElement>('f-bem').value = entwurf?.bem ?? '';
+  render();
+}
+
+function entwurfSichern(): void {
+  const text = $<HTMLTextAreaElement>('f-text').value;
+  const bem = $<HTMLInputElement>('f-bem').value;
+  if (text || bem) localStorage.setItem(ENTWURF(aktiv.id), JSON.stringify({ text, bem }));
+  else localStorage.removeItem(ENTWURF(aktiv.id));
+}
+
+function render(): void {
+  const etb = aktiv;
+  const zu = abgeschlossen(etb);
+  const einsatz = $<HTMLInputElement>('f-einsatz');
+  if (document.activeElement !== einsatz) einsatz.value = etb.einsatz;
+  einsatz.readOnly = etb.eintraege.length > 0;
+  $('einsatz-hinweis').hidden = !etb.eintraege.length;
+  $('f-datum').textContent = etb.beginn ? datumTaktisch(etb.beginn) : '–';
+  $('f-datum').title = etb.beginn ? `gesetzt am ${klartext(etb.beginn)}` : 'wird beim Ausfüllen von „Einsatz“ gesetzt';
+
+  const person = fuehrendePerson(etb);
+  $('fuehrung').hidden = !person;
+  $('fuehrung').textContent = person ? `Geführt von: ${person.name}${person.funktion ? ` (${person.funktion})` : ''}` : '';
+  $('abgeschlossen').hidden = !zu;
+
+  $('neu').hidden = zu;
+  $('neu-ende').hidden = !zu;
+  $('btn-uebergabe').toggleAttribute('disabled', zu || !etb.einsatz.trim());
+  $('btn-abschluss').toggleAttribute('disabled', zu || !etb.einsatz.trim());
+  formularRendern();
+  void tabelleRendern();
+  listeRendern();
+}
+
+function formularRendern(): void {
+  const etb = aktiv;
+  $('neu-nr').textContent = String((etb.eintraege.at(-1)?.nr ?? 0) + 1);
+  const banner = $('neu-banner');
+  banner.hidden = modus.art === 'eintrag';
+  if (modus.art === 'korrektur') $('neu-banner-text').textContent = `Korrektur zu Lfd. Nr. ${modus.bezug} – der ursprüngliche Eintrag bleibt unverändert erhalten.`;
+  if (modus.art === 'anlage') $('neu-banner-text').textContent = `Anlage nachreichen zu Lfd. Nr. ${modus.bezug}`;
+  $('neu-titel').textContent = modus.art === 'korrektur' ? 'Korrektur' : modus.art === 'anlage' ? 'Anlage nachreichen' : 'Neuer Eintrag';
+  const ohneEinsatz = !etb.einsatz.trim();
+  $<HTMLButtonElement>('btn-eintragen').disabled = ohneEinsatz;
+  $<HTMLButtonElement>('btn-eintragen').title = ohneEinsatz ? 'Bitte zuerst „Einsatz“ ausfüllen' : '';
+
+  const ul = $('neu-anlagen');
+  ul.innerHTML = '';
+  neueAnlagen.forEach((a, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>📎 ${esc(a.name)} <small>(${groesseText(a.groesse)})</small></span><button class="knopf-flach" aria-label="Anlage entfernen">✕</button>`;
+    li.querySelector('button')?.addEventListener('click', () => {
+      neueAnlagen.splice(i, 1);
+      formularRendern();
+    });
+    ul.appendChild(li);
+  });
+
+  const sel = gewaehlt !== null && !abgeschlossen(etb);
+  $<HTMLButtonElement>('btn-aendern').disabled = !sel;
+  $<HTMLButtonElement>('btn-nachreichen').disabled = !sel;
+}
+
+function anlageHtml(e: Eintrag, a: Anlage, i: number): string {
+  return `<span class="anl"><a href="#" data-anlage="${esc(a.h)}" data-name="${esc(a.name)}">${esc(anlagenNr(e.nr, i))}: ${esc(a.name)}</a> <small>(${groesseText(a.groesse)})</small></span>`;
+}
+
+function sigHtml(s: Unterschrift): string {
+  const bild = s.bild ? `<img src="${esc(s.bild)}" alt="Unterschrift ${esc(s.name)}">` : '<span class="sig-frei" title="Unterschrift auf dem Ausdruck"></span>';
+  return `<span class="sig"><small>${esc(s.rolle)}:</small>${bild}<span>${esc(s.name)}${s.funktion ? ` (${esc(s.funktion)})` : ''}</span></span>`;
+}
+
+async function tabelleRendern(): Promise<void> {
+  const lauf = ++renderLauf;
+  const etb = aktiv;
+  const seiten = await seitenBerechnen(etb);
+  if (lauf !== renderLauf) return;
+  $('f-seiten').textContent = `${seiten.length} von ${seiten.length}`;
+  const seiteVon = seiteJeEintrag(seiten);
+  const hw = hinweise(etb);
+  const tbody = $('eintraege');
+  let html = '';
+  let letzteSeite = 1;
+  for (const e of etb.eintraege) {
+    const s = seiteVon.get(e.nr) ?? letzteSeite;
+    if (s !== letzteSeite) {
+      html += `<tr class="seitenwechsel"><td colspan="4">– Seite ${s} –</td></tr>`;
+      letzteSeite = s;
+    }
+    const vermerk = VERMERK[e.art](e);
+    const korrigiert = (hw.get(e.nr) ?? []).some((t) => t.startsWith('korrigiert'));
+    html += `<tr class="zeile${gewaehlt === e.nr ? ' gewaehlt' : ''}${korrigiert ? ' korrigiert' : ''}" data-nr="${e.nr}">
+      <td class="nr">${e.nr}</td>
+      <td class="zeit" title="${esc(klartext(e.zeit))}">${taktisch(e.zeit)}</td>
+      <td class="text">${vermerk ? `<span class="vermerk">${esc(vermerk)}</span>` : ''}${esc(e.text)}${e.sig.map(sigHtml).join('')}</td>
+      <td class="bem">${esc(e.bem)}${e.anlagen.map((a, i) => anlageHtml(e, a, i)).join('')}${(hw.get(e.nr) ?? [])
+        .map((t) => `<span class="hinweis-zeile">${esc(t)}</span>`)
+        .join('')}</td>
+    </tr>`;
+  }
+  if (!etb.eintraege.length) {
+    html = `<tr class="leer-zeile"><td colspan="4">${etb.einsatz.trim() ? 'Noch keine Einträge.' : 'Zuerst oben „Einsatz“ ausfüllen.'}</td></tr>`;
+  }
+  tbody.innerHTML = html;
+  void pruefungAnzeigen(etb, lauf);
+  void fehlendeAnlagenMarkieren(lauf);
+}
+
+async function pruefungAnzeigen(etb: Etb, lauf: number): Promise<void> {
+  const el = $('pruef');
+  if (!etb.eintraege.length) {
+    el.textContent = 'Noch keine Einträge';
+    el.className = 'marke grau';
+    return;
+  }
+  try {
+    const r = await pruefen(etb);
+    if (lauf !== renderLauf) return;
+    el.textContent = r.ok ? `✓ Prüfkette in Ordnung (${etb.eintraege.length} Einträge)` : `⚠ Ab Lfd. Nr. ${r.fehlerAb} verändert: ${r.grund}`;
+    el.className = r.ok ? 'marke' : 'marke warn';
+  } catch (e) {
+    el.textContent = '⚠ ' + (e instanceof Error ? e.message : String(e));
+    el.className = 'marke warn';
+  }
+}
+
+async function fehlendeAnlagenMarkieren(lauf: number): Promise<void> {
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('#eintraege a[data-anlage]')) {
+    const da = await speicher.anlageVorhanden(a.dataset.anlage ?? '').catch(() => false);
+    if (lauf !== renderLauf) return;
+    if (!da) {
+      a.classList.add('fehlt');
+      a.title = 'Diese Anlage liegt auf diesem Gerät nicht vor (z. B. per Link/QR-Code übernommen). Mit der ETB-Datei weitergeben.';
+      a.insertAdjacentHTML('afterend', ' <span class="fehlt">– nicht auf diesem Gerät</span>');
+    }
+  }
+}
+
+// ---------- Eintragen ----------
+
+function modusSetzen(m: Modus): void {
+  modus = m;
+  formularRendern();
+  $('neu').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function formularLeeren(): void {
+  $<HTMLTextAreaElement>('f-text').value = '';
+  $<HTMLInputElement>('f-bem').value = '';
+  neueAnlagen = [];
+  modus = { art: 'eintrag' };
+  localStorage.removeItem(ENTWURF(aktiv.id));
+}
+
+async function eintragenKlick(): Promise<void> {
+  const text = $<HTMLTextAreaElement>('f-text').value;
+  const bem = $<HTMLInputElement>('f-bem').value;
+  if (modus.art === 'anlage' && !neueAnlagen.length) throw new Error('Bitte mindestens eine Anlage hinzufügen.');
+  const neu: NeuerEintrag = { art: modus.art, text, bem, anlagen: [...neueAnlagen] };
+  if (modus.art !== 'eintrag') neu.bezug = modus.bezug;
+  const e = await eintragen(aktiv, neu);
+  speicher.speichere(aktiv);
+  formularLeeren();
+  gewaehlt = null;
+  render();
+  melden(`Lfd. Nr. ${e.nr} eingetragen (${taktisch(e.zeit)}).`);
+  $<HTMLTextAreaElement>('f-text').focus();
+}
+
+async function anlagenWaehlen(input: HTMLInputElement): Promise<void> {
+  const dateien = [...(input.files ?? [])];
+  input.value = '';
+  for (const d of dateien) {
+    try {
+      neueAnlagen.push(await anlageAufnehmen(d));
+      formularRendern();
+    } catch (e) {
+      fehler(e);
+    }
+  }
+}
+
+async function anlageOeffnen(h: string, name: string): Promise<void> {
+  const blob = await speicher.anlageHolen(h);
+  if (!blob) throw new Error('Diese Anlage liegt auf diesem Gerät nicht vor.');
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, '_blank');
+  if (!w) herunterladen(blob, name);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// ---------- Übergabe / Abschluss ----------
+
+const pad1 = new Unterschriftenfeld($<HTMLCanvasElement>('ue-sig-1'));
+const pad2 = new Unterschriftenfeld($<HTMLCanvasElement>('ue-sig-2'));
+let ueArt: 'uebergabe' | 'abschluss' = 'uebergabe';
+
+function uebergabeOeffnen(art: 'uebergabe' | 'abschluss'): void {
+  ueArt = art;
+  const person = fuehrendePerson(aktiv) ?? (JSON.parse(localStorage.getItem(LETZTE_PERSON) ?? 'null') as { name: string; funktion: string } | null);
+  $('ue-titel').textContent = art === 'uebergabe' ? 'Übergabe des Einsatztagebuchs' : 'Abschluss des Einsatztagebuchs';
+  $('ue-hinweis').textContent =
+    art === 'uebergabe'
+      ? 'Die Übergabe wird als eigener Eintrag mit Namen und Unterschrift eingetragen. Danach wird das ETB weitergeführt.'
+      : 'Der Abschluss wird als letzter Eintrag mit Namen und Unterschrift eingetragen. Danach sind keine weiteren Einträge möglich.';
+  $('ue-rolle-1').textContent = art === 'uebergabe' ? ROLLE.uebergeben : ROLLE.gefuehrt;
+  $('ue-person-2').hidden = art !== 'uebergabe';
+  $<HTMLInputElement>('ue-name-1').value = person?.name ?? '';
+  $<HTMLInputElement>('ue-funktion-1').value = person?.funktion ?? '';
+  $<HTMLInputElement>('ue-name-2').value = '';
+  $<HTMLInputElement>('ue-funktion-2').value = '';
+  $<HTMLTextAreaElement>('ue-text').value = '';
+  $('ue-ok').textContent = art === 'uebergabe' ? 'Übergabe eintragen' : 'Abschließen';
+  $<HTMLDialogElement>('dlg-uebergabe').showModal();
+  requestAnimationFrame(() => {
+    pad1.vorbereiten();
+    pad2.vorbereiten();
+  });
+}
+
+async function uebergabeEintragen(): Promise<void> {
+  const name1 = $<HTMLInputElement>('ue-name-1').value.trim();
+  const name2 = $<HTMLInputElement>('ue-name-2').value.trim();
+  if (!name1) throw new Error('Bitte den Namen der Person angeben, die das ETB geführt hat.');
+  if (ueArt === 'uebergabe' && !name2) throw new Error('Bitte den Namen der übernehmenden Person angeben.');
+  const sig: Unterschrift[] = [];
+  const s1: Unterschrift = { rolle: ueArt === 'uebergabe' ? ROLLE.uebergeben : ROLLE.gefuehrt, name: name1, funktion: $<HTMLInputElement>('ue-funktion-1').value.trim() };
+  const b1 = pad1.alsPng();
+  if (b1) s1.bild = b1;
+  sig.push(s1);
+  if (ueArt === 'uebergabe') {
+    const s2: Unterschrift = { rolle: ROLLE.uebernommen, name: name2, funktion: $<HTMLInputElement>('ue-funktion-2').value.trim() };
+    const b2 = pad2.alsPng();
+    if (b2) s2.bild = b2;
+    sig.push(s2);
+  }
+  const e = await eintragen(aktiv, { art: ueArt, text: $<HTMLTextAreaElement>('ue-text').value, sig });
+  speicher.speichere(aktiv);
+  const neuePerson = ueArt === 'uebergabe' ? sig[1] : sig[0];
+  if (neuePerson) localStorage.setItem(LETZTE_PERSON, JSON.stringify({ name: neuePerson.name, funktion: neuePerson.funktion }));
+  $<HTMLDialogElement>('dlg-uebergabe').close();
+  gewaehlt = null;
+  render();
+  melden(ueArt === 'uebergabe' ? `Übergabe als Lfd. Nr. ${e.nr} eingetragen.` : `Einsatztagebuch mit Lfd. Nr. ${e.nr} abgeschlossen.`);
+}
+
+// ---------- PDF / Drucken / Datei ----------
+
+async function pdfBlob(): Promise<Blob> {
+  const r = await pdfErzeugen(aktiv, { mitAnlagen: $<HTMLInputElement>('opt-anlagen').checked });
+  if (r.anlagen.fehlend.length) melden(`Nicht in der PDF: ${r.anlagen.fehlend.join('; ')}`, 8000);
+  return new Blob([r.bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
+}
+
+async function dateiBlob(): Promise<Blob> {
+  const { blob, fehlend } = await dateiErzeugen([aktiv]);
+  if (fehlend) melden(`${fehlend} Anlage(n) liegen auf diesem Gerät nicht vor und fehlen in der Datei.`, 6000);
+  return blob;
+}
+
+// ---------- Teilen: Link & QR ----------
+
+let qrCodes: string[] = [];
+let qrIndex = 0;
+
+function qrZeigen(): void {
+  const code = qrCodes[qrIndex] ?? '';
+  $('qr').innerHTML = qrSvg(code);
+  $('qr-blaettern').hidden = qrCodes.length < 2;
+  $('qr-stand').textContent = `Code ${qrIndex + 1} von ${qrCodes.length}`;
+}
+
+function teilenOeffnen(): void {
+  if (!aktiv.einsatz.trim()) throw new Error('Bitte zuerst „Einsatz“ ausfüllen.');
+  const link = linkFuer(aktiv);
+  qrCodes = qrInhalte(aktiv);
+  qrIndex = 0;
+  $<HTMLTextAreaElement>('link').value = link;
+  const anlagen = aktiv.eintraege.reduce((n, e) => n + e.anlagen.length, 0);
+  const sigs = aktiv.eintraege.reduce((n, e) => n + e.sig.filter((s) => s.bild).length, 0);
+  const teile = [`Link: alle ${aktiv.eintraege.length} Einträge${sigs ? ' mit Unterschriften' : ''}.`];
+  teile.push(qrCodes.length > 1 ? `QR-Code: verteilt auf ${qrCodes.length} Codes – alle nacheinander einlesen.` : 'QR-Code: alle Einträge in einem Code.');
+  if (sigs) teile.push('Unterschriftsbilder sind im QR-Code nicht enthalten.');
+  if (anlagen) teile.push(`${anlagen} Anlage(n) gehen nur mit der ETB-Datei mit.`);
+  $('teilen-umfang').textContent = teile.join(' ');
+  qrZeigen();
+  $<HTMLDialogElement>('dlg-teilen').showModal();
+}
+
+// ---------- Übernehmen (Link, QR-Code, Datei) ----------
+
+async function uebernehmen(ein: Etb): Promise<string> {
+  const r = zusammenfuehren(speicher.hole(ein.id), ein, speicher.neueId);
+  speicher.speichere(r.etb);
+  laden(r.etb.id);
+  const name = r.etb.einsatz || '(ohne Bezeichnung)';
+  const pr = await pruefen(r.etb).catch(() => ({ ok: false }));
+  const warnung = pr.ok ? '' : ' ⚠ Prüfkette stimmt nicht – Inhalt bitte prüfen.';
+  switch (r.art) {
+    case 'neu':
+      return `„${name}“ übernommen (${r.etb.eintraege.length} Einträge) – kann hier weitergeführt werden.${warnung}`;
+    case 'ergaenzt':
+      return `„${name}“: ${r.neueEintraege} neue Einträge ergänzt.${warnung}`;
+    case 'gleich':
+      return `„${name}“ ist auf diesem Gerät bereits aktuell.`;
+    case 'abweichend':
+      return `„${name}“ wurde auf beiden Geräten getrennt weitergeführt – als eigenes Einsatztagebuch abgelegt.${warnung}`;
+  }
+}
+
+async function dateiEinlesen(datei: File): Promise<void> {
+  const { etbs, anlagen } = dateiLesen(await datei.text());
+  await dateiAnlagenUebernehmen(anlagen);
+  const meldungen: string[] = [];
+  for (const e of etbs) meldungen.push(await uebernehmen(e));
+  melden(meldungen.join(' '), 7000);
+}
+
+// ---------- QR-Code einlesen ----------
+
+const sammler = new TeileSammler();
+const gefunden = new Map<string, Etb>();
+const teilStand = new Map<string, string>();
+const leser = new KameraLeser($<HTMLVideoElement>('qrl-video'), (t) => codeVerarbeiten(t));
+let letzterCode = '';
+
+function qrlStatus(text: string, istFehler = false): void {
+  const s = $('qrl-status');
+  s.textContent = text;
+  s.classList.toggle('fehler', istFehler);
+}
+
+function qrlListe(): void {
+  const ul = $('qrl-liste');
+  ul.innerHTML = '';
+  for (const [, t] of teilStand) ul.insertAdjacentHTML('beforeend', `<li>▦ <span>${esc(t)}</span></li>`);
+  for (const e of gefunden.values()) {
+    ul.insertAdjacentHTML('beforeend', `<li>✓ <span>${esc(e.einsatz || '(ohne Bezeichnung)')} <small>${e.eintraege.length} Einträge</small></span></li>`);
+  }
+  $<HTMLButtonElement>('qrl-uebernehmen').disabled = !gefunden.size;
+}
+
+function teilAufnehmen(t: Teil): void {
+  const r = sammler.hinzu(t);
+  if (r.etb) {
+    teilStand.delete(t.kennung);
+    gefunden.set(r.etb.id, r.etb);
+    qrlStatus(`Alle ${r.n} Codes gelesen: „${r.etb.einsatz}“.`);
+    if (leser.aktiv) leserStoppen();
+  } else {
+    teilStand.set(t.kennung, `Mehrteiliger Code: ${r.vorhanden} von ${r.n} gelesen`);
+    qrlStatus(`Code ${t.i} von ${t.n} gelesen – weiter mit dem nächsten.`);
+  }
+  qrlListe();
+}
+
+function codeVerarbeiten(text: string): void {
+  if (text === letzterCode) return;
+  letzterCode = text;
+  try {
+    const g = lesen(text);
+    if (g.art === 'etb') {
+      gefunden.set(g.etb.id, g.etb);
+      qrlStatus(`Gelesen: „${g.etb.einsatz}“.`);
+      if (leser.aktiv) leserStoppen();
+      qrlListe();
+    } else teilAufnehmen(g.teil);
+  } catch {
+    qrlStatus('Kein Einsatztagebuch-Code.', true);
+  }
+}
+
+function leserStoppen(): void {
+  leser.stoppen();
+  $('qrl-kamera').hidden = true;
+  $('qrl-kamera-btn').textContent = '📷 Kamera starten';
+}
+
+function qrLesenOeffnen(): void {
+  gefunden.clear();
+  teilStand.clear();
+  letzterCode = '';
+  qrlStatus('');
+  qrlListe();
+  $('qrl-kamera-btn').hidden = !kameraVerfuegbar();
+  $<HTMLDialogElement>('dlg-qr-lesen').showModal();
+}
+
+// ---------- Neues ETB ----------
+
+function neuesEtb(): void {
+  if (!aktiv.einsatz.trim() && !aktiv.eintraege.length) {
+    $<HTMLInputElement>('f-einsatz').focus();
+    return;
+  }
+  const etb = speicher.leer();
+  speicher.speichere(etb);
+  laden(etb.id);
+  $<HTMLInputElement>('f-einsatz').focus();
+}
+
+// ---------- Ereignisse ----------
+
+$('btn-liste').addEventListener('click', () => document.body.classList.toggle('liste-offen'));
+$('btn-neu').addEventListener('click', neuesEtb);
+
+$<HTMLInputElement>('f-einsatz').addEventListener('input', (ev) => {
+  try {
+    einsatzSetzen(aktiv, (ev.target as HTMLInputElement).value);
+    speicher.speichere(aktiv);
+    $('f-datum').textContent = aktiv.beginn ? datumTaktisch(aktiv.beginn) : '–';
+    formularRendern();
+    $('btn-uebergabe').toggleAttribute('disabled', !aktiv.einsatz.trim());
+    $('btn-abschluss').toggleAttribute('disabled', !aktiv.einsatz.trim());
+    listeRendern();
+  } catch (e) {
+    fehler(e);
+  }
+});
+$('f-einsatz').addEventListener('change', () => render());
+
+$('f-text').addEventListener('input', entwurfSichern);
+$('f-bem').addEventListener('input', entwurfSichern);
+const tastatur = (ev: KeyboardEvent): void => {
+  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+    ev.preventDefault();
+    $('btn-eintragen').click();
+  }
+};
+$('f-text').addEventListener('keydown', tastatur);
+$('f-bem').addEventListener('keydown', tastatur);
+
+const btnEintragen = $<HTMLButtonElement>('btn-eintragen');
+btnEintragen.addEventListener('click', () => void mitKnopf(btnEintragen, eintragenKlick).then(formularRendern));
+$('f-anlage').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as HTMLInputElement));
+$('f-foto').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as HTMLInputElement));
+$('neu-banner-abbruch').addEventListener('click', () => {
+  if (modus.art === 'korrektur') $<HTMLTextAreaElement>('f-text').value = '';
+  modus = { art: 'eintrag' };
+  formularRendern();
+});
+
+$('eintraege').addEventListener('click', (ev) => {
+  const ziel = ev.target as HTMLElement;
+  const link = ziel.closest<HTMLAnchorElement>('a[data-anlage]');
+  if (link) {
+    ev.preventDefault();
+    anlageOeffnen(link.dataset.anlage ?? '', link.dataset.name ?? 'Anlage').catch(fehler);
+    return;
+  }
+  const tr = ziel.closest<HTMLTableRowElement>('tr.zeile');
+  if (!tr) return;
+  const nr = Number(tr.dataset.nr);
+  gewaehlt = gewaehlt === nr ? null : nr;
+  document.querySelectorAll('#eintraege tr.zeile').forEach((z) => z.classList.toggle('gewaehlt', Number((z as HTMLElement).dataset.nr) === gewaehlt));
+  formularRendern();
+});
+
+$('btn-aendern').addEventListener('click', () => {
+  const e = aktiv.eintraege.find((x) => x.nr === gewaehlt);
+  if (!e) return;
+  $<HTMLTextAreaElement>('f-text').value = e.text;
+  $<HTMLInputElement>('f-bem').value = '';
+  modusSetzen({ art: 'korrektur', bezug: e.nr });
+  $<HTMLTextAreaElement>('f-text').focus();
+});
+$('btn-nachreichen').addEventListener('click', () => {
+  if (gewaehlt === null) return;
+  modusSetzen({ art: 'anlage', bezug: gewaehlt });
+  $<HTMLInputElement>('f-anlage').click();
+});
+
+const btnPdf = $<HTMLButtonElement>('btn-pdf');
+btnPdf.addEventListener('click', () =>
+  void mitKnopf(btnPdf, async () => herunterladen(await pdfBlob(), dateiName(aktiv, '.pdf')))
+);
+const btnDrucken = $<HTMLButtonElement>('btn-drucken');
+btnDrucken.addEventListener('click', () => {
+  // Fenster sofort öffnen (sonst blockiert der Browser das Pop-up), PDF danach hineinladen
+  const w = window.open('', '_blank');
+  void mitKnopf(btnDrucken, async () => {
+    try {
+      const blob = await pdfBlob();
+      const url = URL.createObjectURL(blob);
+      if (w) w.location.href = url;
+      else herunterladen(blob, dateiName(aktiv, '.pdf'));
+      setTimeout(() => URL.revokeObjectURL(url), 120_000);
+    } catch (e) {
+      w?.close();
+      throw e;
+    }
+  });
+});
+
+const btnDatei = $<HTMLButtonElement>('btn-datei');
+btnDatei.addEventListener('click', () => void mitKnopf(btnDatei, async () => herunterladen(await dateiBlob(), dateiName(aktiv, '.etb.json'))));
+
+const btnDateiTeilen = $<HTMLButtonElement>('btn-datei-teilen');
+try {
+  btnDateiTeilen.hidden = !navigator.canShare?.({ files: [new File(['{}'], 'test.json', { type: 'application/json' })] });
+} catch {
+  btnDateiTeilen.hidden = true;
+}
+btnDateiTeilen.addEventListener('click', () =>
+  void mitKnopf(btnDateiTeilen, async () => {
+    const datei = new File([await dateiBlob()], dateiName(aktiv, '.etb.json'), { type: 'application/json' });
+    try {
+      await navigator.share({ files: [datei], title: `Einsatztagebuch – ${aktiv.einsatz}` });
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') throw e;
+    }
+  })
+);
+
+$('btn-teilen').addEventListener('click', () => {
+  try {
+    teilenOeffnen();
+  } catch (e) {
+    fehler(e);
+  }
+});
+$('qr-zurueck').addEventListener('click', () => {
+  qrIndex = (qrIndex - 1 + qrCodes.length) % qrCodes.length;
+  qrZeigen();
+});
+$('qr-weiter').addEventListener('click', () => {
+  qrIndex = (qrIndex + 1) % qrCodes.length;
+  qrZeigen();
+});
+$('btn-link-kopieren').addEventListener('click', () => {
+  const t = $<HTMLTextAreaElement>('link').value;
+  navigator.clipboard.writeText(t).then(
+    () => melden('Link kopiert.'),
+    () => {
+      $<HTMLTextAreaElement>('link').select();
+      melden('Bitte den markierten Link kopieren.');
+    }
+  );
+});
+const btnLinkTeilen = $<HTMLButtonElement>('btn-link-teilen');
+btnLinkTeilen.hidden = !('share' in navigator);
+btnLinkTeilen.addEventListener('click', () => {
+  navigator.share({ title: `Einsatztagebuch – ${aktiv.einsatz}`, url: $<HTMLTextAreaElement>('link').value }).catch(() => undefined);
+});
+const btnQrPng = $<HTMLButtonElement>('btn-qr-png');
+btnQrPng.addEventListener('click', () =>
+  void mitKnopf(btnQrPng, () =>
+    qrPngSpeichern(qrCodes[qrIndex] ?? '', dateiName(aktiv, qrCodes.length > 1 ? `_QR_${qrIndex + 1}von${qrCodes.length}.png` : '_QR.png'))
+  )
+);
+const btnQrPdf = $<HTMLButtonElement>('btn-qr-pdf');
+btnQrPdf.addEventListener('click', () =>
+  void mitKnopf(btnQrPdf, async () => {
+    const bytes = await qrPdf(qrCodes, `Einsatztagebuch – ${aktiv.einsatz}`);
+    herunterladen(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), dateiName(aktiv, '_QR-Codes.pdf'));
+  })
+);
+
+$('btn-uebergabe').addEventListener('click', () => uebergabeOeffnen('uebergabe'));
+$('btn-abschluss').addEventListener('click', () => uebergabeOeffnen('abschluss'));
+$('ue-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-uebergabe').close());
+const btnUeOk = $<HTMLButtonElement>('ue-ok');
+btnUeOk.addEventListener('click', () => void mitKnopf(btnUeOk, uebergabeEintragen));
+document.querySelectorAll<HTMLButtonElement>('[data-sig-leeren]').forEach((b) =>
+  b.addEventListener('click', () => (b.dataset.sigLeeren === '1' ? pad1 : pad2).loeschen())
+);
+
+$('btn-loeschen').addEventListener('click', () => {
+  $('loeschen-name').textContent = aktiv.einsatz || '(ohne Bezeichnung)';
+  $<HTMLDialogElement>('dlg-loeschen').showModal();
+});
+$('loeschen-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-loeschen').close());
+$('loeschen-sichern').addEventListener('click', () => btnDatei.click());
+$('loeschen-ok').addEventListener('click', () => {
+  speicher.loesche(aktiv.id);
+  localStorage.removeItem(ENTWURF(aktiv.id));
+  $<HTMLDialogElement>('dlg-loeschen').close();
+  void speicher.anlagenAufraeumen().catch(() => undefined);
+  const rest = speicher.alle();
+  const naechstes = rest[0] ?? speicher.leer();
+  if (!rest.length) speicher.speichere(naechstes);
+  laden(naechstes.id);
+  melden('Einsatztagebuch gelöscht.');
+});
+
+const btnAlle = $<HTMLButtonElement>('btn-alle-sichern');
+btnAlle.addEventListener('click', () =>
+  void mitKnopf(btnAlle, async () => {
+    const { blob } = await dateiErzeugen(speicher.alle());
+    herunterladen(blob, `ETB_Sicherung_${datumTaktisch(new Date())}.etb.json`);
+  })
+);
+$<HTMLInputElement>('datei-import').addEventListener('change', (ev) => {
+  const input = ev.target as HTMLInputElement;
+  const datei = input.files?.[0];
+  input.value = '';
+  if (datei) dateiEinlesen(datei).catch(fehler);
+});
+
+$('btn-qr-lesen').addEventListener('click', qrLesenOeffnen);
+$('qrl-kamera-btn').addEventListener('click', () => {
+  if (leser.aktiv) {
+    leserStoppen();
+    return;
+  }
+  $('qrl-kamera').hidden = false;
+  $('qrl-kamera-btn').textContent = '■ Kamera stoppen';
+  leser.starten().catch((e: unknown) => {
+    leserStoppen();
+    qrlStatus('Kamera nicht verfügbar: ' + (e instanceof Error ? e.message : String(e)), true);
+  });
+});
+$<HTMLInputElement>('qrl-datei').addEventListener('change', (ev) => {
+  const input = ev.target as HTMLInputElement;
+  const dateien = [...(input.files ?? [])];
+  input.value = '';
+  void (async () => {
+    for (const d of dateien) {
+      const t = await codeAusDatei(d).catch(() => null);
+      if (t) codeVerarbeiten(t);
+      else qrlStatus(`In „${d.name}“ wurde kein QR-Code gefunden.`, true);
+    }
+  })();
+});
+const dlgQr = $<HTMLDialogElement>('dlg-qr-lesen');
+dlgQr.addEventListener('close', () => leserStoppen());
+$('qrl-abbrechen').addEventListener('click', () => dlgQr.close());
+$('qrl-uebernehmen').addEventListener('click', () => {
+  void (async () => {
+    const meldungen: string[] = [];
+    for (const e of gefunden.values()) meldungen.push(await uebernehmen(e));
+    dlgQr.close();
+    melden(meldungen.join(' '), 7000);
+  })().catch(fehler);
+});
+
+// Uhr im Formular (zeigt, welche Datum-Zeit-Gruppe der nächste Eintrag erhält)
+const uhr = (): void => {
+  $('neu-uhr').textContent = taktisch(new Date());
+};
+uhr();
+setInterval(uhr, 1000);
+
+// ---------- Start ----------
+
+function start(): void {
+  const liste = speicher.alle();
+  const gemerkt = localStorage.getItem(AKTIV_SCHLUESSEL);
+  let etb = liste.find((e) => e.id === gemerkt) ?? liste[0];
+  if (!etb) {
+    etb = speicher.leer();
+    speicher.speichere(etb);
+  }
+  aktiv = etb;
+  laden(etb.id);
+
+  // Weitergabe per Link: #e=… (komplett) oder #q=… (Teil eines mehrteiligen QR-Codes)
+  const hash = location.hash;
+  if (/#[eq]=/.test(hash)) {
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const g = lesen(hash);
+      if (g.art === 'etb') uebernehmen(g.etb).then((t) => melden(t, 7000), fehler);
+      else {
+        qrLesenOeffnen();
+        teilAufnehmen(g.teil);
+      }
+    } catch (e) {
+      fehler(e);
+    }
+  }
+  // verwaiste Anlagen (z. B. aus nicht eingetragenen Entwürfen) entfernen
+  void speicher.anlagenAufraeumen().catch(() => undefined);
+}
+
+start();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => undefined);
+}

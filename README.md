@@ -1,0 +1,73 @@
+# TZ-App Einsatztagebuch
+
+Web-App zum Führen eines **Einsatztagebuchs (ETB)** nach der Vorlage „Einsatztagebuch 12/2000“ (A4 hoch) –
+alles läuft im Browser, kein Login, kein Server, keine Cloud.
+
+**Aufruf:** https://lukas2138.github.io/tz-app-einsatztagebuch/
+
+## Funktionen
+
+- **Kopf wie Vorlage**: Feld *Einsatz*; *Datum* oben rechts wird beim ersten Ausfüllen von *Einsatz*
+  automatisch im Format `TTMMMJJ` gesetzt (z. B. `13DEZ26`). *Seite x von y* wird automatisch gezählt.
+  Einsatz und Datum sind ab dem ersten Eintrag festgeschrieben.
+- **Einträge**: *Lfd. Nr.* und *Datum / Uhrzeit* werden beim Eintragen automatisch vergeben –
+  taktische Form `TThhmmMMMJJ` (z. B. `131534DEZ26`), Ortszeit des Geräts.
+  Spalten *Darstellung der Ereignisse* und *Bemerkungen*.
+- **Unveränderlich**: Eingetragenes kann weder geändert noch gelöscht werden.
+  - **Ändern** (Eintrag auswählen → „Ändern“) erstellt einen **neuen Eintrag** mit dem Vermerk
+    „KORREKTUR zu Lfd. Nr. n“. Der ursprüngliche Eintrag bleibt stehen; in seinen Bemerkungen wird
+    „korrigiert durch Lfd. Nr. m“ angezeigt.
+  - **Prüfkette**: Jeder Eintrag trägt eine SHA-256-Prüfsumme über die vorige Prüfsumme und seinen Inhalt.
+    Wird gespeicherter Inhalt außerhalb der App verändert, zeigt die App ab welcher Lfd. Nr.
+    Die Prüfsumme des letzten Eintrags steht in der Fußzeile der PDF.
+- **Anlagen** (Datei oder Foto mit der Kamera) werden der Lfd. Nr. des Eintrags zugeordnet:
+  `Anl. 4.1`, `Anl. 4.2` … Nachträglich über „Anlage nachreichen“ als neuer Eintrag mit Verweis.
+  Große Fotos werden auf 2000 px verkleinert. Ablage lokal in IndexedDB.
+- **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
+  Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
+  Nach dem Abschluss sind keine weiteren Einträge möglich.
+- **PDF** (Vektortext, A4) nach Vorlage, Zeilen wachsen mit dem Text, lange Einträge laufen auf der nächsten
+  Seite weiter; optional mit angehängten Anlagen (Bilder je eine Seite, PDF-Anlagen mit allen Seiten).
+  **Drucken** öffnet die PDF.
+- **Weitergabe und Weiterführen auf einem anderen Gerät**
+  - **Link** (`#e=…`): alle Einträge inkl. Unterschriften, ohne Anlagen
+  - **QR-Code**: bei vielen Einträgen auf mehrere Codes verteilt (`#q=…`), ohne Unterschriftsbilder und Anlagen;
+    als PNG oder als PDF zum Ausdrucken; Einlesen per Kamera oder Foto
+  - **ETB-Datei** (`.etb.json`): vollständig mit Anlagen; auf dem Handy direkt „teilen“
+  - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf
+    zwei Geräten getrennt weitergeführt, wird die eingelesene Fassung als eigenes ETB abgelegt (nichts wird überschrieben).
+- Mehrere ETB in der Liste, Entwurf eines Eintrags bleibt beim Neuladen erhalten, offline-fähig (PWA)
+
+## Aufbau
+
+TypeScript (strict) mit [Vite](https://vite.dev/), Tests mit Vitest. GitHub Actions baut bei jedem Push auf `main`
+und veröffentlicht `dist/` auf GitHub Pages (`.github/workflows/pages.yml`).
+In den Repository-Einstellungen muss unter *Settings → Pages → Source* „GitHub Actions“ gewählt sein.
+
+| Pfad | Inhalt |
+|---|---|
+| `index.html`, `src/style.css` | Oberfläche (Design wie TZ-App Schadenkonten) |
+| `src/main.ts` | Bedienung |
+| `src/etb.ts` | Fachlogik: Eintragen, Korrektur, Übergabe/Abschluss, Zusammenführen |
+| `src/kette.ts` | Prüfkette (SHA-256) |
+| `src/zeit.ts` | taktische Datum-Zeit-Gruppe |
+| `src/layout.ts` | Seitenaufteilung mit den Koordinaten der Vorlage |
+| `src/pdf.ts` | PDF mit pdf-lib, Anlagen anhängen |
+| `src/codec.ts` | Link/QR-Kodierung (JSON → deflate → base64url), mehrteilige QR-Codes, ETB-Datei |
+| `src/anlagen.ts` | Anlagen aufnehmen, ETB-Datei erzeugen/einlesen |
+| `src/unterschrift.ts` | Unterschriftenfeld |
+| `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
+| `src/speicher.ts` | localStorage (ETB) und IndexedDB (Anlagen) |
+| `test/` | Tests |
+
+```bash
+npm ci
+npm run dev        # Entwicklungsserver
+npm test           # Tests
+npm run build      # Typprüfung + Tests + Build nach dist/
+```
+
+## Lizenzen
+
+- pdf-lib: MIT · fflate: MIT · qrcode-generator (Kazuhiko Arase): MIT · jsQR (Cosmo Wolfe): Apache 2.0
+- Layout nach der Vorlage „Einsatztagebuch 12/2000“; oben rechts nur der Schriftzug, ohne Bildzeichen
