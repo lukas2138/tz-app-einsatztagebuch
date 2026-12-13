@@ -96,6 +96,10 @@ describe('Weitergabe', () => {
     const g = lesen(linkFuer(etb));
     if (g.art !== 'etb') throw new Error('erwartet ETB');
     expect(g.etb.eintraege).toHaveLength(6);
+    expect(linkFuer(etb).startsWith('https://einsatztagebuch.tz-lehrte.de/#e=')).toBe(true);
+    for (const c of qrInhalte(etb)) expect(c.startsWith('https://einsatztagebuch.tz-lehrte.de/#')).toBe(true);
+    // ältere Codes mit der GitHub-Adresse bleiben lesbar
+    expect(lesen(linkFuer(etb).replace('https://einsatztagebuch.tz-lehrte.de/', 'https://lukas2138.github.io/tz-app-einsatztagebuch/')).art).toBe('etb');
     expect(g.etb.eintraege[5]?.sig[0]?.bild).toBeDefined();
     expect((await pruefen(g.etb)).ok).toBe(true);
   });

@@ -30,6 +30,7 @@ alles läuft im Browser, kein Login, kein Server, keine Cloud.
   Seite weiter; optional mit angehängten Anlagen (Bilder je eine Seite, PDF-Anlagen mit allen Seiten).
   **Drucken** öffnet die PDF.
 - **Weitergabe und Weiterführen auf einem anderen Gerät**
+  - Link und QR-Code verweisen immer auf https://einsatztagebuch.tz-lehrte.de/ (`src/codec.ts`, `APP_ADRESSE`)
   - **Link** (`#e=…`): alle Einträge inkl. Unterschriften, ohne Anlagen
   - **QR-Code**: bei vielen Einträgen auf mehrere Codes verteilt (`#q=…`), ohne Unterschriftsbilder und Anlagen;
     als PNG oder als PDF zum Ausdrucken; Einlesen per Kamera oder Foto

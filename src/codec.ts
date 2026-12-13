@@ -88,7 +88,12 @@ function entpacken(str: string): unknown {
   return JSON.parse(strFromU8(inflateSync(vonB64url(str)))) as unknown;
 }
 
-export const basis = (): string => location.origin + location.pathname;
+/**
+ * Feste Adresse der App in Link und QR-Code – unabhängig davon, unter welcher Adresse die App gerade läuft.
+ * Eingelesen werden Codes mit jeder Adresse (auch ältere mit lukas2138.github.io), maßgeblich ist nur der Teil hinter „#“.
+ */
+export const APP_ADRESSE = 'https://einsatztagebuch.tz-lehrte.de/';
+export const basis = (): string => APP_ADRESSE;
 
 /** Link mit dem kompletten ETB inkl. Unterschriften (ohne Anlagen). */
 export function linkFuer(etb: Etb): string {
