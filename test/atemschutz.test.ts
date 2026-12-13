@@ -52,7 +52,7 @@ describe('Atemschutzüberwachung übernehmen (Issue #10)', () => {
   });
 
   it('nimmt Nachrichten nur von bekannten Adressen an', () => {
-    expect(atemschutzHerkunftErlaubt('https://atemschutz.tz-lehrte.de')).toBe(true);
+    expect(atemschutzHerkunftErlaubt('https://atemschutzueberwachung.tz-lehrte.de')).toBe(true);
     expect(atemschutzHerkunftErlaubt('http://localhost:5173')).toBe(true);
     expect(atemschutzHerkunftErlaubt('https://boese.example')).toBe(false);
   });

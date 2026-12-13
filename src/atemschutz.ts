@@ -124,6 +124,6 @@ export function eintragVorschlag(a: Atemschutz): { text: string; bem: string } {
 
 /** Adressen, unter denen die App „Atemschutzüberwachung“ läuft */
 export function atemschutzHerkunftErlaubt(origin: string): boolean {
-  if (origin === 'https://atemschutz.tz-lehrte.de' || origin === 'https://lukas2138.github.io') return true;
+  if (origin === 'https://atemschutzueberwachung.tz-lehrte.de' || origin === 'https://lukas2138.github.io') return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
