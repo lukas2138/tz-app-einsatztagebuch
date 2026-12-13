@@ -7,7 +7,7 @@ alles läuft im Browser, kein Login, kein Server, keine Cloud.
 
 ## Funktionen
 
-Die ausführliche Bedienungsanleitung steht in der App unter **„? Anleitung“** (`anleitung.html`).
+Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“** (auf dem Handy „?“) (`anleitung.html`).
 **Sie wird bei jeder Änderung der App mit angepasst** (siehe `CLAUDE.md`).
 
 - **Kopf wie Vorlage**: Feld *Einsatz*; *Datum* oben rechts wird beim ersten Ausfüllen von *Einsatz*
@@ -45,6 +45,7 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„? Anleitung“
     werden sie aus einer ETB-Datei ergänzt (neue Einträge in der Datei werden mit übernommen).
   - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf
     zwei Geräten getrennt weitergeführt, wird die eingelesene Fassung als eigenes ETB abgelegt (nichts wird überschrieben).
+- **Darstellung hell/dunkel**: Standard „Automatisch“ (Systemeinstellung), umschaltbar auf Hell oder Dunkel (`src/thema.ts`)
 - Mehrere ETB in der Liste, Entwurf eines Eintrags bleibt beim Neuladen erhalten, offline-fähig (PWA)
 
 ## Aufbau

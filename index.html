@@ -6,6 +6,7 @@
   <title>Einsatztagebuch – TZ-App</title>
   <meta name="description" content="Einsatztagebuch (ETB) führen – unveränderliche Einträge, Korrekturen, Anlagen, Übergabe mit Unterschrift, PDF, Link und QR-Code. Daten bleiben lokal im Browser.">
   <meta name="theme-color" content="#003399">
+  <script>try{var t=localStorage.getItem('tz-thema');if(t==='hell'||t==='dunkel')document.documentElement.dataset.thema=t}catch(e){}</script>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <script type="module" src="/src/main.ts"></script>
@@ -14,9 +15,10 @@
   <header class="kopf">
     <button class="nur-mobil knopf-flach" id="btn-liste" aria-label="Liste anzeigen">☰</button>
     <a class="knopf-start" id="btn-apps" href="https://lukas2138.github.io/tz-app-startseite/" title="Zur Übersicht aller TZ-Apps">←&nbsp;<span class="nur-breit">Alle </span>Apps</a>
-    <a class="knopf-start" id="btn-anleitung" href="anleitung.html" title="Anleitung: Nutzung und Möglichkeiten der App">?<span class="nur-breit">&nbsp;Anleitung</span></a>
+    <a class="knopf-start" id="btn-anleitung" href="anleitung.html" title="Anleitung: Nutzung und Möglichkeiten der App"><span class="nur-breit">Anleitung</span><span class="nur-schmal">?</span></a>
     <h1>Einsatztagebuch</h1>
     <span class="kopf-hinweis">Daten bleiben lokal auf diesem Gerät</span>
+    <button class="knopf-start" id="btn-thema" type="button"><span class="thema-symbol" data-thema-symbol></span><span class="nur-breit">&nbsp;Darstellung: <span data-thema-text>Automatisch</span></span></button>
     <button class="knopf primaer" id="btn-neu"><span class="nur-breit">+ Neues Einsatztagebuch</span><span class="nur-schmal">+ Neu</span></button>
   </header>
 

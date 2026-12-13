@@ -9,6 +9,7 @@ import { herunterladen, qrPdf, qrPngSpeichern, qrSvg } from './qr';
 import { KameraLeser, codeAusDatei, kameraVerfuegbar } from './qrleser';
 import * as speicher from './speicher';
 import type { Anlage, Eintrag, Etb, Unterschrift } from './typen';
+import './thema';
 import { Unterschriftenfeld } from './unterschrift';
 import { datumTaktisch, klartext, taktisch } from './zeit';
 

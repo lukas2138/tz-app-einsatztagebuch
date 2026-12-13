@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anleitung – Einsatztagebuch</title>
   <meta name="theme-color" content="#003399">
+  <script>try{var t=localStorage.getItem('tz-thema');if(t==='hell'||t==='dunkel')document.documentElement.dataset.thema=t}catch(e){}</script>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/thema.ts"></script>
 </head>
 <body class="anleitung-druck">
   <!--
@@ -18,7 +20,9 @@
     <a class="knopf-start" href="./">←&nbsp;Zur App</a>
     <a class="knopf-start nur-breit" href="https://lukas2138.github.io/tz-app-startseite/">Alle Apps</a>
     <h1>Anleitung</h1>
-    <button class="knopf-start" onclick="window.print()" style="margin-left:auto">⎙ Drucken</button>
+    <span style="margin-left:auto"></span>
+    <button class="knopf-start" id="btn-thema" type="button"><span class="thema-symbol" data-thema-symbol></span><span class="nur-breit">&nbsp;Darstellung: <span data-thema-text>Automatisch</span></span></button>
+    <button class="knopf-start" onclick="window.print()">⎙<span class="nur-breit">&nbsp;Drucken</span></button>
   </header>
 
   <main class="textseite anleitung">
@@ -35,6 +39,7 @@
         <li><a href="#weitergabe">Weitergeben und auf einem anderen Gerät weiterführen</a></li>
         <li><a href="#pruefkette">Prüfkette</a></li>
         <li><a href="#liste">Mehrere Einsatztagebücher, Sicherung, Löschen</a></li>
+        <li><a href="#darstellung">Darstellung hell/dunkel</a></li>
         <li><a href="#wichtig">Wichtig zu wissen</a></li>
       </ol>
     </section>
@@ -206,12 +211,26 @@
           „⤒ ETB-Datei einlesen“.</li>
         <li><strong>„Vom Gerät löschen“</strong> entfernt das geöffnete ETB mit allen Anlagen von diesem Gerät (nach Rückfrage;
           dort kann mit <strong>„ETB-Datei sichern“</strong> vorher noch eine Datei gespeichert werden). Weitergegebene Fassungen auf anderen Geräten bleiben erhalten.</li>
-        <li><strong>„← Alle Apps“</strong> führt zur Übersicht der TZ-Apps.</li>
+        <li><strong>„← Alle Apps“</strong> führt zur Übersicht der TZ-Apps, <strong>„Anleitung“</strong> (auf dem Handy „?“)
+          zu dieser Seite.</li>
+      </ul>
+    </section>
+
+    <section class="karte" id="darstellung">
+      <h2>11. Darstellung hell/dunkel</h2>
+      <p>Oben im Kopf schaltet der Knopf <strong>„Darstellung: Automatisch“</strong> (auf dem Handy nur das Symbol: halber Kreis / Sonne / Mond)
+        bei jedem Tippen weiter: <strong>Automatisch → Hell → Dunkel</strong> → Automatisch …</p>
+      <ul>
+        <li><strong>Automatisch</strong> (Standard) übernimmt die Systemeinstellung des Geräts bzw. Browsers – ist dort der
+          Dunkelmodus an, erscheint die App dunkel.</li>
+        <li><strong>Hell</strong> und <strong>Dunkel</strong> gelten fest, unabhängig von der Systemeinstellung.</li>
+        <li>Die Wahl bleibt auf dem Gerät gespeichert und gilt auch für Anleitung und Impressum.</li>
+        <li>PDF und Ausdruck bleiben immer schwarz auf weiß. Das Unterschriftenfeld bleibt auch im dunklen Layout weiß.</li>
       </ul>
     </section>
 
     <section class="karte" id="wichtig">
-      <h2>11. Wichtig zu wissen</h2>
+      <h2>12. Wichtig zu wissen</h2>
       <ul>
         <li>Die Daten liegen <strong>nur im Browser dieses Geräts</strong>. Werden die Browserdaten bzw. „Websitedaten“
           gelöscht oder wird im privaten Modus gearbeitet, sind sie weg. Deshalb regelmäßig als ETB-Datei oder PDF sichern.</li>
