@@ -185,6 +185,20 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-korrektur" class="dialog dialog-schmal">
+    <form method="dialog" class="dialog-kopf">
+      <h2>Einsatzauftrag bereits übernommen</h2>
+      <button class="knopf-flach" value="abbruch" aria-label="Schließen">✕</button>
+    </form>
+    <p><strong id="ko-name"></strong> steht mit gleicher Nr., gleichem Empfänger und gleicher Absendung schon unter <strong>Lfd. Nr. <span id="ko-nr"></span></strong>. <span id="ko-inhalt"></span></p>
+    <p class="hinweis">Wird er noch einmal übernommen, entsteht ein neuer Eintrag mit dem Vermerk „KORREKTUR zu Lfd. Nr. …“. Der bisherige Eintrag bleibt unverändert stehen.</p>
+    <p class="teilen-warnung" id="ko-ersetzt" hidden>Der angefangene, noch nicht eingetragene Eintrag im Formular wird dabei ersetzt.</p>
+    <div class="aktionen dialog-fuss">
+      <button class="knopf" id="ko-abbrechen">Abbrechen</button>
+      <button class="knopf primaer" id="ko-ok">Als KORREKTUR übernehmen</button>
+    </div>
+  </dialog>
+
   <dialog id="dlg-loeschen" class="dialog dialog-schmal">
     <form method="dialog" class="dialog-kopf">
       <h2>Vom Gerät löschen</h2>

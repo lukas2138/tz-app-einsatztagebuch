@@ -1,7 +1,7 @@
 import { deflateSync, strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { b64url } from '../src/codec';
-import { anlageName, einsatzauftragAusPdf, einsatzauftragHerkunftErlaubt, eintragVorschlag } from '../src/einsatzauftrag';
+import { anlageName, einsatzauftragAusPdf, einsatzauftragHerkunftErlaubt, eintragVorschlag, vergleichen } from '../src/einsatzauftrag';
 
 const A = {
   absender: 'ZTr TZ OV Lehrte',
@@ -45,6 +45,14 @@ describe('Einsatzauftrag übernehmen (Issue #12)', () => {
     expect(() => einsatzauftragAusPdf(strToU8('%PDF-1.3 einsatzauftrag:v1:abcd'))).toThrow(/beschädigt/);
     expect(() => einsatzauftragAusPdf(pdf({ uebung: 'ja' }))).toThrow(/leer/);
     expect(() => einsatzauftragAusPdf(pdf(A, A))).toThrow(/2 Einsatzaufträge/);
+  });
+
+  it('erkennt einen nachträglich geänderten Einsatzauftrag (Issue #13)', () => {
+    expect(vergleichen({ ...A }, A)).toBe('gleich');
+    expect(vergleichen({ ...A, '1a': 'Pegel fällt' }, A)).toBe('geaendert');
+    for (const anders of [{ laufendeNummer: '13' }, { empfaenger: 'ZTr' }, { abgesandtUm: '1600' }]) expect(vergleichen({ ...A, ...anders }, A)).toBe('verschieden');
+    // ohne Nr., Empfänger und Absendung zählt nur der gleiche Inhalt
+    expect(vergleichen({ auftrag: 'x' }, { auftrag: 'y' })).toBe('verschieden');
   });
 
   it('nimmt Nachrichten nur von bekannten Adressen an', () => {

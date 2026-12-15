@@ -37,6 +37,7 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 - **Einsatzauftrag übernehmen** aus der App „Einsatzauftrag“ (`tz-app-einsatzauftrag`, Fb Fü 3): PDF über
   „➤ Einsatzauftrag übernehmen“ einlesen oder dort „→ An ETB übergeben“ (`#einsatzauftrag-empfang` bzw. offener Tab über
   `bruecke.html`). Der Eintrag wird mit Auftrag und Durchführung vorbereitet, die PDF wird Anlage.
+  Gleiche Nr., gleicher Empfänger und gleiche Absendung schon vorhanden: Hinweis, auf Wunsch als „KORREKTUR zu Lfd. Nr. n“.
 - **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
   Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
   Nach dem Abschluss sind keine weiteren Einträge möglich.

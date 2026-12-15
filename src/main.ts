@@ -12,6 +12,8 @@ import {
   einsatzauftragAusPdf,
   einsatzauftragHerkunftErlaubt,
   eintragVorschlag as eaEintragVorschlag,
+  vergleichen as eaVergleichen,
+  type Einsatzauftrag,
 } from './einsatzauftrag';
 import { anlageName, eintragVorschlag, meldungAusPdf, meldungHerkunftErlaubt } from './meldung';
 import { dateiName, pdfErzeugen, seitenBerechnen } from './pdf';
@@ -110,20 +112,22 @@ function laden(id: string): void {
   neueAnlagen = [];
   const entwurf = (() => {
     try {
-      return JSON.parse(localStorage.getItem(ENTWURF(id)) ?? 'null') as { text?: string; bem?: string } | null;
+      return JSON.parse(localStorage.getItem(ENTWURF(id)) ?? 'null') as { text?: string; bem?: string; bezug?: number } | null;
     } catch {
       return null;
     }
   })();
   $<HTMLTextAreaElement>('f-text').value = entwurf?.text ?? '';
   $<HTMLInputElement>('f-bem').value = entwurf?.bem ?? '';
+  const bezug = entwurf?.bezug;
+  if (bezug !== undefined && etb.eintraege.some((e) => e.nr === bezug)) modus = { art: 'korrektur', bezug };
   render();
 }
 
 function entwurfSichern(): void {
   const text = $<HTMLTextAreaElement>('f-text').value;
   const bem = $<HTMLInputElement>('f-bem').value;
-  if (text || bem) localStorage.setItem(ENTWURF(aktiv.id), JSON.stringify({ text, bem }));
+  if (text || bem) localStorage.setItem(ENTWURF(aktiv.id), JSON.stringify({ text, bem, ...(modus.art === 'korrektur' ? { bezug: modus.bezug } : {}) }));
   else localStorage.removeItem(ENTWURF(aktiv.id));
 }
 
@@ -371,7 +375,6 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise
   let name: string;
   let v: { text: string; bem: string };
   let bezeichnung: string;
-  let schonDa: (nr: number) => string = (nr) => `Diese ${bezeichnung} wurde bereits mit Lfd. Nr. ${nr} übernommen.`;
   if (quelle === 'meldung') {
     const m = await meldungAusPdf(bytes);
     name = anlageName(m);
@@ -379,11 +382,11 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise
     bezeichnung = `Meldung${m.nr ? ` Nr. ${m.nr}` : ''}`;
   } else if (quelle === 'einsatzauftrag') {
     const a = einsatzauftragAusPdf(bytes);
+    const frueher = await frueherUebernommen(a);
+    if (frueher) return korrekturAnbieten(a, bytes, frueher);
     name = eaAnlageName(a);
     v = eaEintragVorschlag(a);
     bezeichnung = eaBezeichnung(a);
-    // Einsatzaufträge sind änderbar: gleicher Name heißt gleiche Nr. und gleicher Empfänger, nicht unbedingt gleicher Inhalt
-    schonDa = (nr) => `Ein Einsatzauftrag mit denselben Angaben (Nr., Empfänger, abgesandt) wurde bereits mit Lfd. Nr. ${nr} übernommen.`;
   } else {
     const a = await atemschutzAusPdf(bytes);
     name = asAnlageName(a);
@@ -391,7 +394,7 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise
     bezeichnung = 'Atemschutzüberwachung';
   }
   const anlage = await anlageAufnehmen(new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/pdf' }));
-  const frueher = aktiv.eintraege.find((e) => e.anlagen.some((x) => x.name === anlage.name || x.h === anlage.h));
+  const frueher = quelle === 'einsatzauftrag' ? undefined : aktiv.eintraege.find((e) => e.anlagen.some((x) => x.name === anlage.name || x.h === anlage.h));
   if (modus.art !== 'eintrag') modus = { art: 'eintrag' };
   const textFeld = $<HTMLTextAreaElement>('f-text');
   const bemFeld = $<HTMLInputElement>('f-bem');
@@ -403,8 +406,73 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise
   $('neu').scrollIntoView({ behavior: 'smooth', block: 'start' });
   textFeld.focus();
   const nr = (aktiv.eintraege.at(-1)?.nr ?? 0) + 1;
-  const hinweis = frueher ? ` Achtung: ${schonDa(frueher.nr)}` : '';
+  const hinweis = frueher ? ` Achtung: Diese ${bezeichnung} wurde bereits mit Lfd. Nr. ${frueher.nr} übernommen.` : '';
   return `${bezeichnung} in „${aktiv.einsatz}“ als Lfd. Nr. ${nr} vorbereitet – dort prüfen und „Eintragen“ tippen.${hinweis}`;
+}
+
+// ---------- Einsatzauftrag noch einmal übernehmen: Hinweis und KORREKTUR (Issue #13) ----------
+
+interface Frueher {
+  nr: number;
+  /** unbekannt: Die frühere PDF liegt auf diesem Gerät nicht vor, verglichen wurde nur der Anlagenname. */
+  inhalt: 'gleich' | 'geaendert' | 'unbekannt';
+}
+
+/** Sucht den jüngsten Eintrag, mit dem dieser Einsatzauftrag (gleiche Nr., Empfänger, Absendung) schon übernommen wurde. */
+async function frueherUebernommen(a: Einsatzauftrag): Promise<Frueher | null> {
+  const name = eaAnlageName(a);
+  for (const e of [...aktiv.eintraege].reverse()) {
+    for (const x of e.anlagen) {
+      if (x.name !== name) continue;
+      const blob = await speicher.anlageHolen(x.h).catch(() => null);
+      if (!blob) {
+        // ohne Nr., Empfänger und Absendung sagt der Name nichts aus
+        if (a.laufendeNummer || a.empfaenger || a.abgesandtAm || a.abgesandtUm) return { nr: e.nr, inhalt: 'unbekannt' };
+        continue;
+      }
+      try {
+        const v = eaVergleichen(a, einsatzauftragAusPdf(new Uint8Array(await blob.arrayBuffer())));
+        if (v !== 'verschieden') return { nr: e.nr, inhalt: v };
+      } catch {
+        // Anlage gleichen Namens ohne Einsatzauftrag-Daten
+      }
+    }
+  }
+  return null;
+}
+
+let offeneKorrektur: { etb: string; a: Einsatzauftrag; bytes: Uint8Array; bezug: number } | null = null;
+
+/** Zeigt den Hinweis. Übernommen wird erst, wenn der Nutzer „Als KORREKTUR übernehmen“ tippt. */
+function korrekturAnbieten(a: Einsatzauftrag, bytes: Uint8Array, frueher: Frueher): string {
+  offeneKorrektur = { etb: aktiv.id, a, bytes, bezug: frueher.nr };
+  $('ko-name').textContent = eaBezeichnung(a);
+  $('ko-nr').textContent = String(frueher.nr);
+  $('ko-inhalt').textContent = {
+    gleich: 'Der Inhalt ist unverändert.',
+    geaendert: 'Der Inhalt wurde seitdem geändert.',
+    unbekannt: 'Ob sich der Inhalt geändert hat, lässt sich nicht feststellen, weil die frühere PDF auf diesem Gerät fehlt.',
+  }[frueher.inhalt];
+  $('ko-ersetzt').hidden = !($<HTMLTextAreaElement>('f-text').value.trim() || $<HTMLInputElement>('f-bem').value.trim() || neueAnlagen.length);
+  const dlg = $<HTMLDialogElement>('dlg-korrektur');
+  if (!dlg.open) dlg.showModal();
+  return `${eaBezeichnung(a)} wurde in „${aktiv.einsatz}“ bereits mit Lfd. Nr. ${frueher.nr} übernommen. Bitte im Einsatztagebuch entscheiden, ob er als KORREKTUR noch einmal übernommen wird.`;
+}
+
+async function korrekturUebernehmen(): Promise<void> {
+  const k = offeneKorrektur;
+  $<HTMLDialogElement>('dlg-korrektur').close();
+  if (!k || k.etb !== aktiv.id) return;
+  const anlage = await anlageAufnehmen(new File([k.bytes as Uint8Array<ArrayBuffer>], eaAnlageName(k.a), { type: 'application/pdf' }));
+  const v = eaEintragVorschlag(k.a);
+  formularLeeren();
+  $<HTMLTextAreaElement>('f-text').value = v.text;
+  $<HTMLInputElement>('f-bem').value = v.bem;
+  neueAnlagen = [anlage];
+  modusSetzen({ art: 'korrektur', bezug: k.bezug });
+  entwurfSichern();
+  $<HTMLTextAreaElement>('f-text').focus();
+  melden(`${eaBezeichnung(k.a)} als KORREKTUR zu Lfd. Nr. ${k.bezug} vorbereitet – prüfen und „Eintragen“ tippen.`, 8000);
 }
 
 async function uebernahmeDatei(input: HTMLInputElement, quelle: Quelle): Promise<void> {
@@ -769,8 +837,12 @@ $('f-foto').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as 
 $('f-meldung').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'meldung').catch(fehler));
 $('f-atemschutz').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'atemschutz').catch(fehler));
 $('f-einsatzauftrag').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'einsatzauftrag').catch(fehler));
+const btnKorrektur = $<HTMLButtonElement>('ko-ok');
+btnKorrektur.addEventListener('click', () => void mitKnopf(btnKorrektur, korrekturUebernehmen));
+$('ko-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-korrektur').close());
+$('dlg-korrektur').addEventListener('close', () => (offeneKorrektur = null));
 $('neu-banner-abbruch').addEventListener('click', () => {
-  if (modus.art === 'korrektur') $<HTMLTextAreaElement>('f-text').value = '';
+  if (modus.art === 'korrektur') formularLeeren();
   modus = { art: 'eintrag' };
   formularRendern();
 });
@@ -797,6 +869,7 @@ $('btn-aendern').addEventListener('click', () => {
   $<HTMLTextAreaElement>('f-text').value = e.text;
   $<HTMLInputElement>('f-bem').value = '';
   modusSetzen({ art: 'korrektur', bezug: e.nr });
+  entwurfSichern();
   $<HTMLTextAreaElement>('f-text').focus();
 });
 $('btn-nachreichen').addEventListener('click', () => {

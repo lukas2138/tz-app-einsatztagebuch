@@ -50,6 +50,20 @@ export function anlageName(a: Einsatzauftrag): string {
   return ['Einsatzauftrag', nr ? `Nr${nr}` : '', sauber(einzeilig(a.empfaenger)), sauber(zeitpunkt(a))].filter(Boolean).join('_') + '.pdf';
 }
 
+/**
+ * Vergleicht mit einem früher übernommenen Einsatzauftrag (Issue #13):
+ *   verschieden – andere Nr., anderer Empfänger oder andere Absendung (oder alle drei leer und Inhalt anders)
+ *   geaendert   – diese drei stimmen überein, der übrige Inhalt nicht
+ *   gleich      – alles stimmt überein
+ */
+export function vergleichen(neu: Einsatzauftrag, alt: Einsatzauftrag): 'verschieden' | 'geaendert' | 'gleich' {
+  const inhalt = (a: Einsatzauftrag): string => JSON.stringify(Object.entries(a).sort(([x], [y]) => x.localeCompare(y)));
+  if (inhalt(neu) === inhalt(alt)) return 'gleich';
+  const kenn = (a: Einsatzauftrag): string[] => [einzeilig(a.laufendeNummer), einzeilig(a.empfaenger), zeitpunkt(a)];
+  const k = kenn(neu);
+  return k.some(Boolean) && k.join('\n') === kenn(alt).join('\n') ? 'geaendert' : 'verschieden';
+}
+
 const ABSCHNITTE: readonly [string, string][] = [
   ['auftrag', 'Auftrag'],
   ['3a', 'Schwerpunkt, eigene Absicht'],
