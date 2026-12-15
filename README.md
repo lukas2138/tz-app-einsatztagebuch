@@ -34,6 +34,9 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   THW-DV 7): PDF über „⛑ Atemschutz übernehmen“ einlesen oder dort „→ An ETB übergeben“ (gleiches Gerät, `postMessage`
   über `#atemschutz-empfang` bzw. an einen offenen Tab über `bruecke.html`). Der Eintrag wird mit einer Zusammenfassung
   vorbereitet, die PDF wird Anlage.
+- **Einsatzauftrag übernehmen** aus der App „Einsatzauftrag“ (`tz-app-einsatzauftrag`, Fb Fü 3): PDF über
+  „➤ Einsatzauftrag übernehmen“ einlesen oder dort „→ An ETB übergeben“ (`#einsatzauftrag-empfang` bzw. offener Tab über
+  `bruecke.html`). Der Eintrag wird mit Auftrag und Durchführung vorbereitet, die PDF wird Anlage.
 - **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
   Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
   Nach dem Abschluss sind keine weiteren Einträge möglich.
@@ -78,8 +81,8 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/pdf.ts` | PDF mit pdf-lib, Anlagen anhängen |
 | `src/codec.ts` | Link/QR-Kodierung (JSON → deflate → base64url), mehrteilige QR-Codes, ETB-Datei |
 | `src/anlagen.ts` | Anlagen aufnehmen, ETB-Datei erzeugen/einlesen |
-| `src/meldung.ts`, `src/atemschutz.ts`, `src/pdfdaten.ts` | Meldung bzw. Atemschutzüberwachung übernehmen (`pdfdaten.ts` gleichlautend in tz-app-meldung und tz-app-atemschutzueberwachung) |
-| `bruecke.html`, `src/bruecke.ts`, `src/kanal.ts` | Meldung bzw. Atemschutzüberwachung an einen bereits geöffneten ETB-Tab zustellen |
+| `src/meldung.ts`, `src/atemschutz.ts`, `src/einsatzauftrag.ts`, `src/pdfdaten.ts` | Meldung, Atemschutzüberwachung bzw. Einsatzauftrag übernehmen (`pdfdaten.ts` gleichlautend in tz-app-meldung und tz-app-atemschutzueberwachung) |
+| `bruecke.html`, `src/bruecke.ts`, `src/kanal.ts` | Meldung, Atemschutzüberwachung bzw. Einsatzauftrag an einen bereits geöffneten ETB-Tab zustellen |
 | `src/unterschrift.ts` | Unterschriftenfeld |
 | `src/fernscanner.ts` | Handy als QR-Scanner für den PC (PeerJS/WebRTC) |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |

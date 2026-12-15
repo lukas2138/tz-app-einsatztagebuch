@@ -1,17 +1,21 @@
-// Brücke für die Apps „Meldung“ und „Atemschutzüberwachung“ (Issue #11, #10).
+// Brücke für die Apps „Meldung“, „Atemschutzüberwachung“ und „Einsatzauftrag“ (Issue #11, #10, #12).
 //
-// Die App „Meldung“ bzw. „Atemschutzüberwachung“ lädt diese Seite unsichtbar als iframe. Über BroadcastChannel erreicht sie von hier aus alle
+// Jede dieser Apps lädt diese Seite unsichtbar als iframe. Über BroadcastChannel erreicht sie von hier aus alle
 // geöffneten Einsatztagebuch-Tabs derselben Adresse. So kann eine Meldung an ein bereits geöffnetes ETB gehen,
 // statt jedes Mal einen neuen Tab zu öffnen.
 //
 // Nachrichten der App (postMessage an dieses iframe):
 //   { art: 'tz-etb-suchen' }                → Antwort { art: 'tz-etb-tabs', tabs: [{ einsatz, aktiv }] }
-//   { art: 'tz-meldung' | 'tz-atemschutz', pdf } → Antwort { art: 'tz-etb-ergebnis', ok, text } oder { art: 'tz-etb-keiner' }
+//   { art: 'tz-meldung' | 'tz-atemschutz' | 'tz-einsatzauftrag', pdf } → Antwort { art: 'tz-etb-ergebnis', ok, text } oder { art: 'tz-etb-keiner' }
 // Ändert sich die Zahl der offenen Tabs, schickt die Brücke von sich aus { art: 'tz-etb-tabs', … }.
 
-import { KANAL, tabWaehlen, type KanalNachricht, type TabInfo } from './kanal';
+import { KANAL, tabWaehlen, type KanalNachricht, type Quelle, type TabInfo } from './kanal';
 import { atemschutzHerkunftErlaubt } from './atemschutz';
+import { einsatzauftragHerkunftErlaubt } from './einsatzauftrag';
 import { meldungHerkunftErlaubt } from './meldung';
+
+const NACHRICHT: Readonly<Record<string, Quelle>> = { 'tz-meldung': 'meldung', 'tz-atemschutz': 'atemschutz', 'tz-einsatzauftrag': 'einsatzauftrag' };
+const herkunftErlaubt = (o: string): boolean => meldungHerkunftErlaubt(o) || atemschutzHerkunftErlaubt(o) || einsatzauftragHerkunftErlaubt(o);
 
 const tabs = new Map<string, TabInfo & { gesehen: number }>();
 let eltern: string | null = null;
@@ -50,7 +54,7 @@ if (window.parent !== window && 'BroadcastChannel' in window) {
     for (const [k, t] of tabs) if (t.gesehen < vorher) tabs.delete(k);
   }
 
-  async function zustellen(pdf: Uint8Array, quelle: 'meldung' | 'atemschutz'): Promise<void> {
+  async function zustellen(pdf: Uint8Array, quelle: Quelle): Promise<void> {
     await suchen();
     const ziel = tabWaehlen([...tabs.values()]);
     if (!ziel) {
@@ -75,12 +79,13 @@ if (window.parent !== window && 'BroadcastChannel' in window) {
   }
 
   window.addEventListener('message', (ev: MessageEvent) => {
-    if (ev.source !== window.parent || !(meldungHerkunftErlaubt(ev.origin) || atemschutzHerkunftErlaubt(ev.origin))) return;
+    if (ev.source !== window.parent || !herkunftErlaubt(ev.origin)) return;
     eltern = ev.origin;
     const d = ev.data as { art?: string; pdf?: unknown } | null;
     if (d?.art === 'tz-etb-suchen') void suchen().then(tabsMelden);
-    if ((d?.art === 'tz-meldung' || d?.art === 'tz-atemschutz') && (d.pdf instanceof Uint8Array || d.pdf instanceof ArrayBuffer)) {
-      void zustellen(d.pdf instanceof Uint8Array ? d.pdf : new Uint8Array(d.pdf), d.art === 'tz-atemschutz' ? 'atemschutz' : 'meldung');
+    const quelle = NACHRICHT[d?.art ?? ''];
+    if (d && quelle && (d.pdf instanceof Uint8Array || d.pdf instanceof ArrayBuffer)) {
+      void zustellen(d.pdf instanceof Uint8Array ? d.pdf : new Uint8Array(d.pdf), quelle);
     }
   });
   // Bereitschaft melden – ohne Daten, daher an jede Adresse

@@ -5,7 +5,14 @@ import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePer
 import { pruefen } from './kette';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
-import { KANAL, type KanalNachricht } from './kanal';
+import { KANAL, type KanalNachricht, type Quelle } from './kanal';
+import {
+  anlageName as eaAnlageName,
+  bezeichnung as eaBezeichnung,
+  einsatzauftragAusPdf,
+  einsatzauftragHerkunftErlaubt,
+  eintragVorschlag as eaEintragVorschlag,
+} from './einsatzauftrag';
 import { anlageName, eintragVorschlag, meldungAusPdf, meldungHerkunftErlaubt } from './meldung';
 import { dateiName, pdfErzeugen, seitenBerechnen } from './pdf';
 import { herunterladen, qrPdf, qrPngSpeichern, qrSvg } from './qr';
@@ -331,30 +338,52 @@ async function anlageOeffnen(h: string, name: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-// ---------- Meldung / Atemschutzüberwachung übernehmen (Apps „Meldung“, Issue #9, und „Atemschutzüberwachung“, Issue #10) ----------
+// ---------- Übernehmen aus den Apps „Meldung“ (Issue #9), „Atemschutzüberwachung“ (Issue #10), „Einsatzauftrag“ (Issue #12) ----------
 
-type Quelle = 'meldung' | 'atemschutz';
 const QUELLE = {
-  meldung: { app: 'Meldung', knopf: '✉ Meldung übernehmen', nachricht: 'tz-meldung', erlaubt: meldungHerkunftErlaubt },
-  atemschutz: { app: 'Atemschutzüberwachung', knopf: '⛑ Atemschutz übernehmen', nachricht: 'tz-atemschutz', erlaubt: atemschutzHerkunftErlaubt },
-} as const;
+  meldung: { app: 'Meldung', was: 'die Meldung', knopf: '✉ Meldung übernehmen', titel: '✉ Meldung', nachricht: 'tz-meldung', erlaubt: meldungHerkunftErlaubt },
+  atemschutz: {
+    app: 'Atemschutzüberwachung',
+    was: 'die Atemschutzüberwachung',
+    knopf: '⛑ Atemschutz übernehmen',
+    titel: '⛑ Atemschutz',
+    nachricht: 'tz-atemschutz',
+    erlaubt: atemschutzHerkunftErlaubt,
+  },
+  einsatzauftrag: {
+    app: 'Einsatzauftrag',
+    was: 'der Einsatzauftrag',
+    knopf: '➤ Einsatzauftrag übernehmen',
+    titel: '➤ Einsatzauftrag',
+    nachricht: 'tz-einsatzauftrag',
+    erlaubt: einsatzauftragHerkunftErlaubt,
+  },
+} as const satisfies Record<Quelle, unknown>;
 
 /**
- * Bereitet aus einer PDF der App „Meldung“ bzw. „Atemschutzüberwachung“ einen neuen Eintrag vor: Text in
+ * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“ bzw. „Einsatzauftrag“ einen neuen Eintrag vor: Text in
  * „Darstellung der Ereignisse“ (und „Bemerkungen“), die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
  */
 async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise<string> {
-  const was = quelle === 'meldung' ? 'die Meldung' : 'die Atemschutzüberwachung';
+  const was = QUELLE[quelle].was;
   if (abgeschlossen(aktiv)) throw new Error(`Das Einsatztagebuch „${aktiv.einsatz}“ ist abgeschlossen – ${was} kann nicht übernommen werden.`);
-  if (!aktiv.einsatz.trim()) throw new Error(`Bitte im Einsatztagebuch zuerst „Einsatz“ ausfüllen und ${was} dann erneut übernehmen.`);
+  if (!aktiv.einsatz.trim()) throw new Error(`Bitte im Einsatztagebuch zuerst „Einsatz“ ausfüllen und ${was.replace(/^der /, 'den ')} dann erneut übernehmen.`);
   let name: string;
   let v: { text: string; bem: string };
   let bezeichnung: string;
+  let schonDa: (nr: number) => string = (nr) => `Diese ${bezeichnung} wurde bereits mit Lfd. Nr. ${nr} übernommen.`;
   if (quelle === 'meldung') {
     const m = await meldungAusPdf(bytes);
     name = anlageName(m);
     v = eintragVorschlag(m);
     bezeichnung = `Meldung${m.nr ? ` Nr. ${m.nr}` : ''}`;
+  } else if (quelle === 'einsatzauftrag') {
+    const a = einsatzauftragAusPdf(bytes);
+    name = eaAnlageName(a);
+    v = eaEintragVorschlag(a);
+    bezeichnung = eaBezeichnung(a);
+    // Einsatzaufträge sind änderbar: gleicher Name heißt gleiche Nr. und gleicher Empfänger, nicht unbedingt gleicher Inhalt
+    schonDa = (nr) => `Ein Einsatzauftrag mit denselben Angaben (Nr., Empfänger, abgesandt) wurde bereits mit Lfd. Nr. ${nr} übernommen.`;
   } else {
     const a = await atemschutzAusPdf(bytes);
     name = asAnlageName(a);
@@ -374,7 +403,7 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise
   $('neu').scrollIntoView({ behavior: 'smooth', block: 'start' });
   textFeld.focus();
   const nr = (aktiv.eintraege.at(-1)?.nr ?? 0) + 1;
-  const hinweis = frueher ? ` Achtung: Diese ${bezeichnung} wurde bereits mit Lfd. Nr. ${frueher.nr} übernommen.` : '';
+  const hinweis = frueher ? ` Achtung: ${schonDa(frueher.nr)}` : '';
   return `${bezeichnung} in „${aktiv.einsatz}“ als Lfd. Nr. ${nr} vorbereitet – dort prüfen und „Eintragen“ tippen.${hinweis}`;
 }
 
@@ -385,7 +414,7 @@ async function uebernahmeDatei(input: HTMLInputElement, quelle: Quelle): Promise
   melden(await uebernahmeVorbereiten(new Uint8Array(await datei.arrayBuffer()), quelle), 8000);
 }
 
-/** Direkte Übergabe aus der App „Meldung“ bzw. „Atemschutzüberwachung“ auf demselben Gerät (#meldung-empfang, #atemschutz-empfang). */
+/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang). */
 function uebernahmeEmpfangen(quelle: Quelle): void {
   const q = QUELLE[quelle];
   const absender = window.opener as Window | null;
@@ -417,8 +446,8 @@ function uebernahmeEmpfangen(quelle: Quelle): void {
   absender.postMessage({ art: 'tz-etb-bereit' }, '*');
 }
 
-// ---------- Meldung bzw. Atemschutzüberwachung in einem bereits geöffneten Tab empfangen (Issue #11) ----------
-// Die Apps „Meldung“ und „Atemschutzüberwachung“ erreichen offene ETB-Tabs über die Brücke (bruecke.html) und BroadcastChannel.
+// ---------- Übergabe in einem bereits geöffneten Tab empfangen (Issue #11) ----------
+// Die Apps „Meldung“, „Atemschutzüberwachung“ und „Einsatzauftrag“ erreichen offene ETB-Tabs über die Brücke (bruecke.html) und BroadcastChannel.
 
 const TAB_ID = Math.random().toString(36).slice(2, 10);
 let zuletztAktiv = document.hasFocus() ? Date.now() : 0;
@@ -439,11 +468,11 @@ function tabBereit(): void {
     const n = ev.data;
     if (n?.art === 'frage') da();
     if (n?.art === 'meldung' && n.an === TAB_ID && n.pdf instanceof Uint8Array) {
-      const quelle: Quelle = n.quelle === 'atemschutz' ? 'atemschutz' : 'meldung';
+      const quelle: Quelle = n.quelle ?? 'meldung';
       uebernahmeVorbereiten(n.pdf, quelle).then(
         (text) => {
           melden(text, 10000);
-          if (document.visibilityState !== 'visible') document.title = (quelle === 'atemschutz' ? '⛑ Atemschutz – ' : '✉ Meldung – ') + TITEL;
+          if (document.visibilityState !== 'visible') document.title = `${QUELLE[quelle].titel} – ${TITEL}`;
           kanal.postMessage({ art: 'ergebnis', id: n.id, ok: true, text } satisfies KanalNachricht);
         },
         (e: unknown) => {
@@ -739,6 +768,7 @@ $('f-anlage').addEventListener('change', (ev) => void anlagenWaehlen(ev.target a
 $('f-foto').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as HTMLInputElement));
 $('f-meldung').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'meldung').catch(fehler));
 $('f-atemschutz').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'atemschutz').catch(fehler));
+$('f-einsatzauftrag').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'einsatzauftrag').catch(fehler));
 $('neu-banner-abbruch').addEventListener('click', () => {
   if (modus.art === 'korrektur') $<HTMLTextAreaElement>('f-text').value = '';
   modus = { art: 'eintrag' };
@@ -1167,11 +1197,10 @@ function start(): void {
   const scannerKennung = scannerKennungAusAdresse(location.hash);
   if (scannerKennung) scannerModus(scannerKennung);
 
-  // Für die Apps „Meldung“ und „Atemschutzüberwachung“ erreichbar sein (Issue #11)
+  // Für die Apps „Meldung“, „Atemschutzüberwachung“ und „Einsatzauftrag“ erreichbar sein (Issue #11)
   tabBereit();
   // Wird ein bereits offener, von einer dieser Apps geöffneter Tab erneut angesteuert, ändert sich nur der Teil hinter „#“
-  const empfangsQuelle = (): Quelle | null =>
-    location.hash === '#meldung-empfang' ? 'meldung' : location.hash === '#atemschutz-empfang' ? 'atemschutz' : null;
+  const empfangsQuelle = (): Quelle | null => (Object.keys(QUELLE) as Quelle[]).find((q) => location.hash === `#${q}-empfang`) ?? null;
   window.addEventListener('hashchange', () => {
     const q = empfangsQuelle();
     if (!q) return;
@@ -1179,7 +1208,7 @@ function start(): void {
     uebernahmeEmpfangen(q);
   });
 
-  // Übergabe aus der App „Meldung“ bzw. „Atemschutzüberwachung“ in einem neu geöffneten Tab: #meldung-empfang, #atemschutz-empfang
+  // Übergabe aus einer dieser Apps in einem neu geöffneten Tab: #meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang
   const quelleStart = empfangsQuelle();
   if (quelleStart) {
     const quelle: Quelle = quelleStart;

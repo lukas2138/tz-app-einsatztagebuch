@@ -21,6 +21,9 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   Direkte Übergabe per `postMessage` über `#meldung-empfang`.
 - Schnittstelle zur App Atemschutzüberwachung (`tz-app-atemschutzueberwachung`, Issue #10): PDFs tragen die Datei
   `tz-atemschutz.json` (gelesen in `src/atemschutz.ts`). Direkte Übergabe per `postMessage` über `#atemschutz-empfang`.
-- An bereits geöffnete Tabs gehen beide über `bruecke.html` (iframe in der jeweiligen App) und BroadcastChannel
-  `tz-etb-meldung` (Issue #11): Nachricht `tz-meldung` bzw. `tz-atemschutz` { pdf }.
+- Schnittstelle zur App Einsatzauftrag (`tz-app-einsatzauftrag`, Issue #12): PDFs tragen die Daten im Metadaten-Eintrag
+  „Keywords“ (`einsatzauftrag:v1:…`, gelesen in `src/einsatzauftrag.ts`). Direkte Übergabe per `postMessage` über
+  `#einsatzauftrag-empfang`.
+- An bereits geöffnete Tabs gehen alle über `bruecke.html` (iframe in der jeweiligen App) und BroadcastChannel
+  `tz-etb-meldung` (Issue #11): Nachricht `tz-meldung`, `tz-atemschutz` bzw. `tz-einsatzauftrag` { pdf }.
 - `src/pdfdaten.ts` gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung und tz-app-atemschutzueberwachung.
