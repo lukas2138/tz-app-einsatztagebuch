@@ -1,4 +1,4 @@
-// Brücke für die Apps „Meldung“, „Atemschutzüberwachung“ und „Einsatzauftrag“ (Issue #11, #10, #12).
+// Brücke für die Apps „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“ und „Abstützungen“ (Issue #11, #10, #12, #14).
 //
 // Jede dieser Apps lädt diese Seite unsichtbar als iframe. Über BroadcastChannel erreicht sie von hier aus alle
 // geöffneten Einsatztagebuch-Tabs derselben Adresse. So kann eine Meldung an ein bereits geöffnetes ETB gehen,
@@ -6,16 +6,17 @@
 //
 // Nachrichten der App (postMessage an dieses iframe):
 //   { art: 'tz-etb-suchen' }                → Antwort { art: 'tz-etb-tabs', tabs: [{ einsatz, aktiv }] }
-//   { art: 'tz-meldung' | 'tz-atemschutz' | 'tz-einsatzauftrag', pdf } → Antwort { art: 'tz-etb-ergebnis', ok, text } oder { art: 'tz-etb-keiner' }
+//   { art: 'tz-meldung' | 'tz-atemschutz' | 'tz-einsatzauftrag' | 'tz-abstuetzung', pdf } → Antwort { art: 'tz-etb-ergebnis', ok, text } oder { art: 'tz-etb-keiner' }
 // Ändert sich die Zahl der offenen Tabs, schickt die Brücke von sich aus { art: 'tz-etb-tabs', … }.
 
 import { KANAL, tabWaehlen, type KanalNachricht, type Quelle, type TabInfo } from './kanal';
+import { abstuetzungHerkunftErlaubt } from './abstuetzung';
 import { atemschutzHerkunftErlaubt } from './atemschutz';
 import { einsatzauftragHerkunftErlaubt } from './einsatzauftrag';
 import { meldungHerkunftErlaubt } from './meldung';
 
-const NACHRICHT: Readonly<Record<string, Quelle>> = { 'tz-meldung': 'meldung', 'tz-atemschutz': 'atemschutz', 'tz-einsatzauftrag': 'einsatzauftrag' };
-const herkunftErlaubt = (o: string): boolean => meldungHerkunftErlaubt(o) || atemschutzHerkunftErlaubt(o) || einsatzauftragHerkunftErlaubt(o);
+const NACHRICHT: Readonly<Record<string, Quelle>> = { 'tz-meldung': 'meldung', 'tz-atemschutz': 'atemschutz', 'tz-einsatzauftrag': 'einsatzauftrag', 'tz-abstuetzung': 'abstuetzung' };
+const herkunftErlaubt = (o: string): boolean => meldungHerkunftErlaubt(o) || atemschutzHerkunftErlaubt(o) || einsatzauftragHerkunftErlaubt(o) || abstuetzungHerkunftErlaubt(o);
 
 const tabs = new Map<string, TabInfo & { gesehen: number }>();
 let eltern: string | null = null;

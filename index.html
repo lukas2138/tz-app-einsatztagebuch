@@ -30,6 +30,8 @@
         <h3>Weitergabe empfangen</h3>
         <button class="knopf" id="btn-qr-lesen">▦ QR-Code einlesen</button>
         <label class="knopf">⤒ ETB-Datei einlesen<input type="file" id="datei-import" accept="application/json,.json,.etb,text/plain,.txt" hidden></label>
+        <h3>Andere Geräte</h3>
+        <button class="knopf" id="btn-geraete" title="Meldungen, Einsatzaufträge, Atemschutzüberwachungen und Montagepläne direkt von einem anderen Gerät empfangen">⇆ Geräte verbinden <small id="geraete-zahl"></small></button>
         <h3>Sicherung</h3>
         <button class="knopf" id="btn-alle-sichern">⤓ Alle als Datei sichern</button>
         <p class="hinweis">Eingelesene Einsatztagebücher können auf diesem Gerät weitergeführt werden. Ist dasselbe ETB schon vorhanden, werden nur die neuen Einträge ergänzt.</p>
@@ -57,6 +59,14 @@
           <span class="marke warn" id="anl-fehlt" hidden></span>
           <label class="knopf klein" id="anl-nachladen" hidden title="ETB-Datei vom anderen Gerät einlesen – ergänzt die fehlenden Anlagen">⤒ Anlagen nachladen<input type="file" id="anl-nachladen-datei" accept="application/json,.json,.etb,text/plain,.txt" hidden></label>
         </div>
+      </section>
+
+      <section class="karte" id="post" hidden>
+        <div class="abschnitt-kopf">
+          <h2>Posteingang <span class="marke grau" id="post-zahl"></span></h2>
+        </div>
+        <p class="hinweis">Von verbundenen Geräten übergeben. „Übernehmen“ bereitet den Eintrag unten vor; eingetragen wird erst mit „Eintragen“.</p>
+        <ul class="post-liste" id="post-liste"></ul>
       </section>
 
       <section class="karte" id="neu">
@@ -196,6 +206,46 @@
     <div class="aktionen dialog-fuss">
       <button class="knopf" id="ko-abbrechen">Abbrechen</button>
       <button class="knopf primaer" id="ko-ok">Als KORREKTUR übernehmen</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-geraete" class="dialog dialog-schmal">
+    <form method="dialog" class="dialog-kopf">
+      <h2>Geräte verbinden</h2>
+      <button class="knopf-flach" value="abbruch" aria-label="Schließen">✕</button>
+    </form>
+    <p class="hinweis">Auf dem anderen Gerät in der App „Meldung“, „Einsatzauftrag“, „Atemschutzüberwachung“ oder „Abstützungen“ „⇆ Mit ETB verbinden“ tippen und diesen Code eingeben. Beide Geräte brauchen Internet. Jede App wird einmal verbunden.</p>
+    <div class="koppel-code" id="gv-code-feld">
+      <output id="gv-code">––– – –––</output>
+      <small id="gv-rest"></small>
+      <button class="knopf" id="gv-neu">Neuer Code</button>
+    </div>
+    <div class="koppel-anfrage" id="gv-anfrage" hidden>
+      <p><strong id="gv-anfrage-name"></strong> (App <span id="gv-anfrage-app"></span>) möchte sich verbinden und darf dann Übergaben in den Posteingang legen.</p>
+      <div class="aktionen">
+        <button class="knopf" id="gv-ablehnen">Ablehnen</button>
+        <button class="knopf primaer" id="gv-zulassen">Zulassen</button>
+      </div>
+    </div>
+    <p class="qrl-status" id="gv-status" role="status"></p>
+    <h3 class="dialog-zwischen">Verbundene Geräte</h3>
+    <p class="hinweis" id="gv-tab" hidden>Das Einsatztagebuch ist mehrfach geöffnet. Die Verbindung hält ein anderer Tab; Übergaben erscheinen trotzdem auch hier.</p>
+    <p class="hinweis teilen-warnung" id="gv-netz" hidden>Der Vermittlungsdienst ist gerade nicht erreichbar (Internetverbindung?). Neue Verbindungen sind erst danach wieder möglich.</p>
+    <ul class="geraete-liste" id="gv-liste"></ul>
+    <div class="aktionen dialog-fuss">
+      <button class="knopf" id="gv-schliessen">Schließen</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-verwerfen" class="dialog dialog-schmal">
+    <form method="dialog" class="dialog-kopf">
+      <h2>Aus dem Posteingang verwerfen</h2>
+      <button class="knopf-flach" value="abbruch" aria-label="Schließen">✕</button>
+    </form>
+    <p>„<strong id="vw-name"></strong>“ wird verworfen, ohne eingetragen zu werden. Auf dem sendenden Gerät bleibt das Original erhalten.</p>
+    <div class="aktionen dialog-fuss">
+      <button class="knopf" id="vw-abbrechen">Abbrechen</button>
+      <button class="knopf gefahr-voll" id="vw-ok">Verwerfen</button>
     </div>
   </dialog>
 

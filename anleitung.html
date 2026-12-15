@@ -34,6 +34,7 @@
         <li><a href="#eintragen">Eintragen</a></li>
         <li><a href="#korrektur">Korrigieren („Ändern“)</a></li>
         <li><a href="#anlagen">Anlagen; Meldung, Atemschutzüberwachung, Einsatzauftrag übernehmen</a></li>
+        <li><a href="#geraete">Geräte verbinden und Posteingang</a></li>
         <li><a href="#uebergabe">Übergabe und Abschluss</a></li>
         <li><a href="#pdf">PDF und Drucken</a></li>
         <li><a href="#weitergabe">Weitergeben und auf einem anderen Gerät weiterführen</a></li>
@@ -173,10 +174,48 @@
           Eintrag „korrigiert durch Lfd. Nr. m“. Ein angefangener Eintrag im Formular wird dabei ersetzt (der Hinweis warnt davor).</li>
         <li>Das ETB braucht einen ausgefüllten „Einsatz“ und darf nicht abgeschlossen sein.</li>
       </ul>
+      <h3 id="abstuetzung">Montageplan übernehmen (App „Abstützungen“)</h3>
+      <p>Aus der App <strong>„Abstützungen“</strong> kommt der Montageplan mit <strong>„→ An ETB übergeben“</strong> – auf demselben Gerät oder von
+        einem <a href="#geraete">verbundenen Gerät</a>. Im Eintrag steht zuerst, ob die Abstützung nachgewiesen ist, danach Einsatzstelle,
+        Abstützart und Warnungen; die PDF ist die Anlage.</p>
+    </section>
+
+    <section class="karte" id="geraete">
+      <h2>6. Geräte verbinden und Posteingang</h2>
+      <p>Andere PCs oder Handys können Meldungen, Einsatzaufträge, Atemschutzüberwachungen und Montagepläne (App „Abstützungen“)
+        <strong>direkt an dieses Einsatztagebuch</strong> übergeben. Dafür wird jede App einmal mit einem kurzen Code verbunden.
+        Beide Geräte brauchen Internet.</p>
+      <h3>Verbinden</h3>
+      <ol>
+        <li>Hier links (auf dem Handy über ☰) <strong>„⇆ Geräte verbinden“</strong> tippen. Es erscheint ein Code mit 6 Zeichen,
+          z. B. <code>K7M-4PX</code>. Er gilt 10 Minuten, für eine Verbindung und nur, solange das Fenster offen ist.</li>
+        <li>Auf dem anderen Gerät in der jeweiligen App <strong>„⇆ Mit ETB verbinden“</strong> tippen und den Code eingeben.</li>
+        <li>Hier erscheint, welches Gerät sich verbinden möchte: <strong>„Zulassen“</strong> oder <strong>„Ablehnen“</strong>. Nach dem
+          Ablehnen gilt der Code nicht mehr.</li>
+        <li>Für das nächste Gerät oder die nächste App <strong>„Neuer Code“</strong> tippen. <strong>„Schließen“</strong> beendet nur
+          das Fenster; verbundene Geräte bleiben verbunden.</li>
+      </ol>
+      <ul>
+        <li>Der Code ist nur einmal nötig. Danach verbinden sich die Geräte von selbst wieder, solange das Einsatztagebuch geöffnet ist.
+          Die Zahl am Knopf zeigt, wie viele gerade verbunden sind (z. B. „2/3“).</li>
+        <li>Unter „Verbundene Geräte“ lässt sich ein Gerät mit <strong>„Entfernen“</strong> wieder ausschließen.</li>
+        <li>Ist das Einsatztagebuch in mehreren Tabs geöffnet, hält einer davon die Verbindung. Der Posteingang ist in allen gleich.</li>
+      </ul>
+      <h3>Posteingang</h3>
+      <ul>
+        <li>Was ein verbundenes Gerät übergibt, erscheint einzeln im <strong>Posteingang</strong> über dem Formular. Der Posteingang gehört zum
+          Gerät, nicht zu einem bestimmten ETB, und bleibt auch nach dem Neuladen erhalten.</li>
+        <li><strong>„Übernehmen“</strong> bereitet daraus einen Eintrag im <strong>geöffneten ETB</strong> vor, wie beim Übernehmen aus einer PDF.
+          Steht im Formular noch ein angefangener Eintrag, muss er erst eingetragen oder geleert werden.</li>
+        <li>Erst mit <strong>„Eintragen“</strong> steht die Übergabe im ETB und verschwindet aus dem Posteingang.</li>
+        <li><strong>„PDF ansehen“</strong> öffnet die PDF, <strong>„Verwerfen“</strong> entfernt die Übergabe nach Rückfrage, ohne sie einzutragen.</li>
+      </ul>
+      <p class="hinweis">Für den Verbindungsaufbau wird der öffentliche Dienst PeerJS verwendet. Die Inhalte gehen verschlüsselt von Gerät zu
+        Gerät, im selben WLAN in der Regel direkt, sonst über einen Relais-Server.</p>
     </section>
 
     <section class="karte" id="uebergabe">
-      <h2>6. Übergabe und Abschluss</h2>
+      <h2>7. Übergabe und Abschluss</h2>
       <h3>Übergabe („⇄ Übergabe“)</h3>
       <p>Wenn das ETB an eine andere Person übergeben wird: Name und Funktion der bisher führenden und der übernehmenden Person
         eintragen, jeweils im <strong>Unterschriftenfeld</strong> mit Finger, Stift oder Maus unterschreiben, optional einen
@@ -190,7 +229,7 @@
     </section>
 
     <section class="karte" id="pdf">
-      <h2>7. PDF und Drucken</h2>
+      <h2>8. PDF und Drucken</h2>
       <ul>
         <li><strong>„⤓ PDF“</strong> speichert das ETB als PDF (A4 hoch, nach Vorlage). <strong>„⎙ Drucken“</strong> öffnet
           dieselbe PDF zum Drucken.</li>
@@ -209,7 +248,7 @@
     </section>
 
     <section class="karte" id="weitergabe">
-      <h2>8. Weitergeben und auf einem anderen Gerät weiterführen</h2>
+      <h2>9. Weitergeben und auf einem anderen Gerät weiterführen</h2>
       <p>Ein weitergegebenes ETB kann auf dem anderen Gerät <strong>weitergeführt</strong> werden. Drei Wege:</p>
       <table class="vergleich">
         <thead><tr><th>Weg</th><th>enthält</th><th>geeignet für</th></tr></thead>
@@ -266,7 +305,7 @@
     </section>
 
     <section class="karte" id="pruefkette">
-      <h2>9. Prüfkette</h2>
+      <h2>10. Prüfkette</h2>
       <p>Jeder Eintrag ist über eine Prüfsumme (SHA-256) mit dem vorigen verkettet; Anlagen und Unterschriften sind darin enthalten.
         Oben im ETB zeigt die App <strong>„✓ Prüfkette in Ordnung“</strong>. Wurden gespeicherte Daten außerhalb der App
         verändert, gelöscht oder umsortiert, erscheint <strong>„⚠ Ab Lfd. Nr. n verändert“</strong>. Die Prüfung läuft auch
@@ -274,7 +313,7 @@
     </section>
 
     <section class="karte" id="liste">
-      <h2>10. Mehrere Einsatztagebücher, Sicherung, Löschen</h2>
+      <h2>11. Mehrere Einsatztagebücher, Sicherung, Löschen</h2>
       <ul>
         <li>Links (auf dem Handy über <strong>☰</strong>) stehen alle ETB auf dem Gerät; antippen zum Öffnen.</li>
         <li><strong>„⤓ Alle als Datei sichern“</strong> speichert alle ETB mit Anlagen in einer Datei; einlesen über
@@ -287,7 +326,7 @@
     </section>
 
     <section class="karte" id="darstellung">
-      <h2>11. Darstellung hell/dunkel</h2>
+      <h2>12. Darstellung hell/dunkel</h2>
       <p>Oben im Kopf schaltet der Knopf <strong>„Darstellung: Automatisch“</strong> (auf dem Handy nur das Symbol: halber Kreis / Sonne / Mond)
         bei jedem Tippen weiter: <strong>Automatisch → Hell → Dunkel</strong> → Automatisch …</p>
       <ul>
@@ -300,7 +339,7 @@
     </section>
 
     <section class="karte" id="wichtig">
-      <h2>12. Wichtig zu wissen</h2>
+      <h2>13. Wichtig zu wissen</h2>
       <ul>
         <li>Die Daten liegen <strong>nur im Browser dieses Geräts</strong>. Werden die Browserdaten bzw. „Websitedaten“
           gelöscht oder wird im privaten Modus gearbeitet, sind sie weg. Deshalb regelmäßig als ETB-Datei oder PDF sichern.</li>

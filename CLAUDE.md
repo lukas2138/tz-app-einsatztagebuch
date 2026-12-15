@@ -26,4 +26,9 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   `#einsatzauftrag-empfang`.
 - An bereits geöffnete Tabs gehen alle über `bruecke.html` (iframe in der jeweiligen App) und BroadcastChannel
   `tz-etb-meldung` (Issue #11): Nachricht `tz-meldung`, `tz-atemschutz` bzw. `tz-einsatzauftrag` { pdf }.
-- `src/pdfdaten.ts` gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung und tz-app-atemschutzueberwachung.
+- Schnittstelle zur App Abstützungen (`tz-app-abstuetzen`, Issue #14): PDFs tragen `tz-abstuetzung.json` (gelesen in
+  `src/abstuetzung.ts`). Direkte Übergabe über `#abstuetzung-empfang`, Nachricht `tz-abstuetzung`.
+- Verbundene Geräte (Issue #14): `src/kopplung.ts` (Technik, samt `test/kopplung.test.ts` gleichlautend in allen fünf Apps –
+  Änderungen überall nachziehen), `src/empfang.ts` (Dialog „Geräte verbinden“), `src/posteingang.ts` (Ablage). Eine Übergabe wird
+  erst bestätigt, wenn sie im Posteingang gespeichert ist. `VITE_PEER_SERVER` muss in allen Apps gleich sein.
+- `src/pdfdaten.ts` gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung, tz-app-atemschutzueberwachung und tz-app-abstuetzen.

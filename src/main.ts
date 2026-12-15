@@ -2,8 +2,9 @@ import './style.css';
 import { anlageAufnehmen, dateiAnlagenUebernehmen, dateiErzeugen, groesseText } from './anlagen';
 import { TeileSammler, dateiLesen, linkFuer, lesen, qrInhalte, type Teil } from './codec';
 import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag } from './etb';
-import { pruefen } from './kette';
+import { pruefen, sha256 } from './kette';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
+import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageName, eintragVorschlag as abEintragVorschlag } from './abstuetzung';
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
 import { KANAL, type KanalNachricht, type Quelle } from './kanal';
 import {
@@ -17,6 +18,9 @@ import {
 } from './einsatzauftrag';
 import { anlageName, eintragVorschlag, meldungAusPdf, meldungHerkunftErlaubt } from './meldung';
 import { dateiName, pdfErzeugen, seitenBerechnen } from './pdf';
+import { geraeteVerbinden } from './empfang';
+import * as posteingang from './posteingang';
+import type { Dokument, Geraet } from './kopplung';
 import { herunterladen, qrPdf, qrPngSpeichern, qrSvg } from './qr';
 import { KameraLeser, codeAusDatei, kameraVerfuegbar } from './qrleser';
 import * as speicher from './speicher';
@@ -76,6 +80,7 @@ let gewaehlt: number | null = null;
 let modus: Modus = { art: 'eintrag' };
 let neueAnlagen: Anlage[] = [];
 let renderLauf = 0;
+let postStand = '';
 
 // ---------- Liste ----------
 
@@ -178,6 +183,13 @@ function formularRendern(): void {
     });
     ul.appendChild(li);
   });
+
+  // Posteingang zeigt, welche Übergabe gerade im Formular steht
+  const stand = neueAnlagen.map((a) => a.h).join();
+  if (stand !== postStand) {
+    postStand = stand;
+    void postRendern().catch(() => undefined);
+  }
 
   const sel = gewaehlt !== null && !abgeschlossen(etb);
   $<HTMLButtonElement>('btn-aendern').disabled = !sel;
@@ -317,6 +329,8 @@ async function eintragenKlick(): Promise<void> {
   gewaehlt = null;
   render();
   melden(`Lfd. Nr. ${e.nr} eingetragen (${taktisch(e.zeit)}).`);
+  // Was eingetragen ist, gehört nicht mehr in den Posteingang
+  if (e.anlagen.length) void postErledigt(e.anlagen.map((a) => a.h)).catch(fehler);
   $<HTMLTextAreaElement>('f-text').focus();
 }
 
@@ -336,6 +350,10 @@ async function anlagenWaehlen(input: HTMLInputElement): Promise<void> {
 async function anlageOeffnen(h: string, name: string): Promise<void> {
   const blob = await speicher.anlageHolen(h);
   if (!blob) throw new Error('Diese Anlage liegt auf diesem Gerät nicht vor.');
+  blobOeffnen(blob, name);
+}
+
+function blobOeffnen(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const w = window.open(url, '_blank');
   if (!w) herunterladen(blob, name);
@@ -362,42 +380,70 @@ const QUELLE = {
     nachricht: 'tz-einsatzauftrag',
     erlaubt: einsatzauftragHerkunftErlaubt,
   },
+  abstuetzung: {
+    app: 'Abstützungen',
+    was: 'der Montageplan',
+    // für Montagepläne gibt es keinen eigenen Knopf zum Einlesen
+    knopf: '',
+    titel: '⌂ Abstützung',
+    nachricht: 'tz-abstuetzung',
+    erlaubt: abstuetzungHerkunftErlaubt,
+  },
 } as const satisfies Record<Quelle, unknown>;
 
+interface Gelesen {
+  /** Name der Anlage */
+  name: string;
+  v: { text: string; bem: string };
+  bezeichnung: string;
+  auftrag?: Einsatzauftrag;
+}
+
+/** Liest die Daten aus einer PDF der jeweiligen App; wirft, wenn es keine passende PDF ist. */
+async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Gelesen> {
+  if (quelle === 'meldung') {
+    const m = await meldungAusPdf(bytes);
+    return { name: anlageName(m), v: eintragVorschlag(m), bezeichnung: `Meldung${m.nr ? ` Nr. ${m.nr}` : ''}` };
+  }
+  if (quelle === 'einsatzauftrag') {
+    const a = einsatzauftragAusPdf(bytes);
+    return { name: eaAnlageName(a), v: eaEintragVorschlag(a), bezeichnung: eaBezeichnung(a), auftrag: a };
+  }
+  if (quelle === 'abstuetzung') {
+    const a = await abstuetzungAusPdf(bytes);
+    return { name: abAnlageName(a), v: abEintragVorschlag(a), bezeichnung: `Montageplan „${a.titel}“` };
+  }
+  const a = await atemschutzAusPdf(bytes);
+  return { name: asAnlageName(a), v: asEintragVorschlag(a), bezeichnung: 'Atemschutzüberwachung' };
+}
+
 /**
- * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“ bzw. „Einsatzauftrag“ einen neuen Eintrag vor: Text in
- * „Darstellung der Ereignisse“ (und „Bemerkungen“), die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
+ * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“ bzw. „Abstützungen“ einen neuen Eintrag vor:
+ * Text in „Darstellung der Ereignisse“ (und „Bemerkungen“), die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
+ * `einzeln`: nur in ein leeres Formular übernehmen (Posteingang), damit nicht zwei Übergaben in einem Eintrag landen.
  */
-async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise<string> {
+async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle, einzeln = false): Promise<string> {
   const was = QUELLE[quelle].was;
   if (abgeschlossen(aktiv)) throw new Error(`Das Einsatztagebuch „${aktiv.einsatz}“ ist abgeschlossen – ${was} kann nicht übernommen werden.`);
   if (!aktiv.einsatz.trim()) throw new Error(`Bitte im Einsatztagebuch zuerst „Einsatz“ ausfüllen und ${was.replace(/^der /, 'den ')} dann erneut übernehmen.`);
-  let name: string;
-  let v: { text: string; bem: string };
-  let bezeichnung: string;
-  if (quelle === 'meldung') {
-    const m = await meldungAusPdf(bytes);
-    name = anlageName(m);
-    v = eintragVorschlag(m);
-    bezeichnung = `Meldung${m.nr ? ` Nr. ${m.nr}` : ''}`;
-  } else if (quelle === 'einsatzauftrag') {
-    const a = einsatzauftragAusPdf(bytes);
-    const frueher = await frueherUebernommen(a);
-    if (frueher) return korrekturAnbieten(a, bytes, frueher);
-    name = eaAnlageName(a);
-    v = eaEintragVorschlag(a);
-    bezeichnung = eaBezeichnung(a);
-  } else {
-    const a = await atemschutzAusPdf(bytes);
-    name = asAnlageName(a);
-    v = asEintragVorschlag(a);
-    bezeichnung = 'Atemschutzüberwachung';
+  const { name, v, bezeichnung, auftrag } = await uebernahmeLesen(bytes, quelle);
+  const textFeld = $<HTMLTextAreaElement>('f-text');
+  const bemFeld = $<HTMLInputElement>('f-bem');
+  if (einzeln) {
+    // Nach dem Neuladen kann der Text derselben Übergabe noch als Entwurf dastehen – dann nur die Anlage ergänzen
+    const derselbe = textFeld.value.trim() === v.text.trim() && bemFeld.value.trim() === v.bem.trim();
+    if (neueAnlagen.length || ((textFeld.value.trim() || bemFeld.value.trim()) && !derselbe)) {
+      throw new Error('Im Formular steht noch ein angefangener Eintrag. Bitte erst „Eintragen“ tippen oder das Formular leeren.');
+    }
+    textFeld.value = bemFeld.value = '';
+  }
+  if (auftrag) {
+    const frueher = await frueherUebernommen(auftrag);
+    if (frueher) return korrekturAnbieten(auftrag, bytes, frueher);
   }
   const anlage = await anlageAufnehmen(new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/pdf' }));
   const frueher = quelle === 'einsatzauftrag' ? undefined : aktiv.eintraege.find((e) => e.anlagen.some((x) => x.name === anlage.name || x.h === anlage.h));
   if (modus.art !== 'eintrag') modus = { art: 'eintrag' };
-  const textFeld = $<HTMLTextAreaElement>('f-text');
-  const bemFeld = $<HTMLInputElement>('f-bem');
   textFeld.value = textFeld.value.trim() ? `${textFeld.value.trimEnd()}\n\n${v.text}` : v.text;
   if (v.bem) bemFeld.value = bemFeld.value.trim() ? `${bemFeld.value.trim()}; ${v.bem}` : v.bem;
   if (!neueAnlagen.some((x) => x.h === anlage.h)) neueAnlagen.push(anlage);
@@ -409,6 +455,77 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle): Promise
   const hinweis = frueher ? ` Achtung: Diese ${bezeichnung} wurde bereits mit Lfd. Nr. ${frueher.nr} übernommen.` : '';
   return `${bezeichnung} in „${aktiv.einsatz}“ als Lfd. Nr. ${nr} vorbereitet – dort prüfen und „Eintragen“ tippen.${hinweis}`;
 }
+
+// ---------- Posteingang: Übergaben von verbundenen Geräten (Issue #14) ----------
+
+/** Andere offene Tabs über Änderungen im Posteingang informieren */
+const postKanal = 'BroadcastChannel' in window ? new BroadcastChannel('tz-etb-posteingang') : null;
+let postVerwerfen: string | null = null;
+
+/** Legt eine Übergabe ab. Erst danach bekommt das andere Gerät die Bestätigung. */
+async function postAnnehmen(d: Dokument, g: Geraet): Promise<string> {
+  const { bezeichnung } = await uebernahmeLesen(d.pdf, d.app);
+  const h = await sha256(d.pdf);
+  const schonDa = await posteingang.hole(h);
+  if (!schonDa) {
+    const pdf = new Blob([d.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
+    await posteingang.ablegen({ h, quelle: d.app, titel: bezeichnung, geraet: g.name, zeit: new Date().toISOString(), pdf });
+    postKanal?.postMessage('neu');
+    await postRendern();
+    melden(`Posteingang: ${bezeichnung} von „${g.name}“`, 10000);
+    if (document.visibilityState !== 'visible') document.title = `${QUELLE[d.app].titel} – ${TITEL}`;
+  }
+  return `${bezeichnung} liegt ${schonDa ? 'bereits ' : ''}im Posteingang des Einsatztagebuchs${aktiv.einsatz ? ` „${aktiv.einsatz}“` : ''}.`;
+}
+
+async function postRendern(): Promise<void> {
+  const post = await posteingang.alle();
+  $('post').hidden = !post.length;
+  $('post-zahl').textContent = String(post.length);
+  const ul = $('post-liste');
+  ul.innerHTML = '';
+  for (const p of post) {
+    const imFormular = neueAnlagen.some((a) => a.h === p.h);
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="post-text"><strong>${esc(QUELLE[p.quelle].titel.slice(0, 1))} ${esc(p.titel)}</strong>
+        <small>${zeitHtml(p.zeit)} · von ${esc(p.geraet)}${imFormular ? ' · steht im Formular, noch nicht eingetragen' : ''}</small></span>
+      <span class="aktionen">
+        <button class="knopf primaer" data-post="uebernehmen"${imFormular ? ' disabled' : ''}>Übernehmen</button>
+        <button class="knopf" data-post="ansehen">PDF ansehen</button>
+        <button class="knopf gefahr" data-post="verwerfen">Verwerfen</button>
+      </span>`;
+    const knopf = (art: string, f: () => void | Promise<void>): void => {
+      const b = li.querySelector<HTMLButtonElement>(`[data-post="${art}"]`);
+      b?.addEventListener('click', () => void mitKnopf(b, async () => f()));
+    };
+    knopf('uebernehmen', async () => {
+      const text = await uebernahmeVorbereiten(new Uint8Array(await p.pdf.arrayBuffer()), p.quelle, true);
+      melden(text, 8000);
+    });
+    knopf('ansehen', () => blobOeffnen(p.pdf, `${p.titel}.pdf`));
+    knopf('verwerfen', () => {
+      postVerwerfen = p.h;
+      $('vw-name').textContent = p.titel;
+      $<HTMLDialogElement>('dlg-verwerfen').showModal();
+    });
+    ul.appendChild(li);
+  }
+}
+
+/** Eingetragene Übergaben aus dem Posteingang nehmen */
+async function postErledigt(hashes: string[]): Promise<void> {
+  for (const h of hashes) await posteingang.entfernen(h);
+  postKanal?.postMessage('neu');
+  await postRendern();
+}
+
+$('vw-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-verwerfen').close());
+$('vw-ok').addEventListener('click', () => {
+  $<HTMLDialogElement>('dlg-verwerfen').close();
+  if (postVerwerfen) void postErledigt([postVerwerfen]).catch(fehler);
+  postVerwerfen = null;
+});
+if (postKanal) postKanal.onmessage = () => void postRendern().catch(() => undefined);
 
 // ---------- Einsatzauftrag noch einmal übernehmen: Hinweis und KORREKTUR (Issue #13) ----------
 
@@ -482,12 +599,12 @@ async function uebernahmeDatei(input: HTMLInputElement, quelle: Quelle): Promise
   melden(await uebernahmeVorbereiten(new Uint8Array(await datei.arrayBuffer()), quelle), 8000);
 }
 
-/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang). */
+/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang, #abstuetzung-empfang). */
 function uebernahmeEmpfangen(quelle: Quelle): void {
   const q = QUELLE[quelle];
   const absender = window.opener as Window | null;
   if (!absender) {
-    melden(`Die App „${q.app}“ ist nicht mehr erreichbar – bitte die PDF über „${q.knopf}“ einlesen.`, 8000);
+    melden(`Die App „${q.app}“ ist nicht mehr erreichbar – bitte ${q.knopf ? `die PDF über „${q.knopf}“ einlesen` : 'dort noch einmal übergeben'}.`, 8000);
     return;
   }
   let erledigt = false;
@@ -1272,6 +1389,10 @@ function start(): void {
 
   // Für die Apps „Meldung“, „Atemschutzüberwachung“ und „Einsatzauftrag“ erreichbar sein (Issue #11)
   tabBereit();
+
+  // Verbundene Geräte und Posteingang (Issue #14)
+  geraeteVerbinden({ einsatz: () => aktiv.einsatz, dokument: postAnnehmen, melden });
+  void postRendern().catch(fehler);
   // Wird ein bereits offener, von einer dieser Apps geöffneter Tab erneut angesteuert, ändert sich nur der Teil hinter „#“
   const empfangsQuelle = (): Quelle | null => (Object.keys(QUELLE) as Quelle[]).find((q) => location.hash === `#${q}-empfang`) ?? null;
   window.addEventListener('hashchange', () => {

@@ -4,7 +4,7 @@
 export const KANAL = 'tz-etb-meldung';
 
 /** App, aus der übergeben wird */
-export type Quelle = 'meldung' | 'atemschutz' | 'einsatzauftrag';
+export type Quelle = 'meldung' | 'atemschutz' | 'einsatzauftrag' | 'abstuetzung';
 
 export interface TabInfo {
   tab: string;
