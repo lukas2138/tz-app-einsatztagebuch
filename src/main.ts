@@ -4,6 +4,7 @@ import { TeileSammler, dateiLesen, linkFuer, lesen, qrInhalte, type Teil } from 
 import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag } from './etb';
 import { pruefen, sha256 } from './kette';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
+import { anlageName as lkAnlageName, eintragVorschlag as lkEintragVorschlag, lagekarteAusPdf, lagekarteHerkunftErlaubt } from './lagekarte';
 import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageName, eintragVorschlag as abEintragVorschlag } from './abstuetzung';
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
 import { KANAL, type KanalNachricht, type Quelle } from './kanal';
@@ -389,6 +390,15 @@ const QUELLE = {
     nachricht: 'tz-abstuetzung',
     erlaubt: abstuetzungHerkunftErlaubt,
   },
+  lagekarte: {
+    app: 'Lagekarte',
+    was: 'die Lagekarte',
+    // Zwischenstände kommen nur über die Übergabe; eine PDF lässt sich als Anlage anhängen
+    knopf: '',
+    titel: '⌖ Lagekarte',
+    nachricht: 'tz-lagekarte',
+    erlaubt: lagekarteHerkunftErlaubt,
+  },
 } as const satisfies Record<Quelle, unknown>;
 
 interface Gelesen {
@@ -413,12 +423,16 @@ async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Geles
     const a = await abstuetzungAusPdf(bytes);
     return { name: abAnlageName(a), v: abEintragVorschlag(a), bezeichnung: `Montageplan „${a.titel}“` };
   }
+  if (quelle === 'lagekarte') {
+    const l = await lagekarteAusPdf(bytes);
+    return { name: lkAnlageName(l), v: lkEintragVorschlag(l), bezeichnung: `Lagekarte Stand ${taktisch(l.stand)}` };
+  }
   const a = await atemschutzAusPdf(bytes);
   return { name: asAnlageName(a), v: asEintragVorschlag(a), bezeichnung: 'Atemschutzüberwachung' };
 }
 
 /**
- * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“ bzw. „Abstützungen“ einen neuen Eintrag vor:
+ * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“, „Abstützungen“ bzw. „Lagekarte“ einen neuen Eintrag vor:
  * Text in „Darstellung der Ereignisse“ (und „Bemerkungen“), die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
  * `einzeln`: nur in ein leeres Formular übernehmen (Posteingang), damit nicht zwei Übergaben in einem Eintrag landen.
  */
@@ -599,7 +613,7 @@ async function uebernahmeDatei(input: HTMLInputElement, quelle: Quelle): Promise
   melden(await uebernahmeVorbereiten(new Uint8Array(await datei.arrayBuffer()), quelle), 8000);
 }
 
-/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang, #abstuetzung-empfang). */
+/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang, #abstuetzung-empfang, #lagekarte-empfang). */
 function uebernahmeEmpfangen(quelle: Quelle): void {
   const q = QUELLE[quelle];
   const absender = window.opener as Window | null;

@@ -28,6 +28,9 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   `tz-etb-meldung` (Issue #11): Nachricht `tz-meldung`, `tz-atemschutz` bzw. `tz-einsatzauftrag` { pdf }.
 - Schnittstelle zur App Abstützungen (`tz-app-abstuetzen`, Issue #14): PDFs tragen `tz-abstuetzung.json` (gelesen in
   `src/abstuetzung.ts`). Direkte Übergabe über `#abstuetzung-empfang`, Nachricht `tz-abstuetzung`.
+- Schnittstelle zur App Lagekarte (`tz-app-lagekarte`, Issue #16): PDFs tragen `tz-lagekarte.json` (gelesen in `src/lagekarte.ts`). Direkte Übergabe
+  über `#lagekarte-empfang`, Nachricht `tz-lagekarte`. `lagekarte` steht in `APP_NAME` (`src/kopplung.ts`) an fünfter Stelle; die vier anderen Apps
+  senden nur ihre eigene Kennung und kommen ohne diesen Eintrag aus.
 - Verbundene Geräte (Issue #14): `src/kopplung.ts` (Technik, samt `test/kopplung.test.ts` gleichlautend in allen fünf Apps –
   Änderungen überall nachziehen), `src/empfang.ts` (Dialog „Geräte verbinden“), `src/posteingang.ts` (Ablage). Eine Übergabe wird
   erst bestätigt, wenn sie im Posteingang gespeichert ist. `VITE_PEER_SERVER` muss in allen Apps gleich sein.

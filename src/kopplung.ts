@@ -1,4 +1,4 @@
-// Verbindung zwischen zwei Geräten: TZ-Apps (Meldung, Einsatzauftrag, Atemschutzüberwachung, Abstützungen) → Einsatztagebuch.
+// Verbindung zwischen zwei Geräten: TZ-Apps (Meldung, Einsatzauftrag, Atemschutzüberwachung, Abstützungen, Lagekarte) → Einsatztagebuch.
 //
 // Diese Datei gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung, tz-app-einsatzauftrag,
 // tz-app-atemschutzueberwachung und tz-app-abstuetzen – Änderungen in allen fünf pflegen.
@@ -21,12 +21,14 @@
 import type { DataConnection, Peer, PeerOptions } from 'peerjs';
 
 /** App, aus der übergeben wird */
-export type QuelleApp = 'meldung' | 'atemschutz' | 'einsatzauftrag' | 'abstuetzung';
+export type QuelleApp = 'meldung' | 'atemschutz' | 'einsatzauftrag' | 'abstuetzung' | 'lagekarte';
 export const APP_NAME: Readonly<Record<QuelleApp, string>> = {
   meldung: 'Meldung',
   atemschutz: 'Atemschutzüberwachung',
   einsatzauftrag: 'Einsatzauftrag',
   abstuetzung: 'Abstützungen',
+  // offline.ts überträgt die Stelle in dieser Liste: nur hinten anfügen
+  lagekarte: 'Lagekarte',
 };
 export const istQuelle = (v: unknown): v is QuelleApp => typeof v === 'string' && Object.hasOwn(APP_NAME, v);
 

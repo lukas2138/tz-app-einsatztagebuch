@@ -2,7 +2,7 @@
 // Seiten (HTML): zuerst aus dem Netz, damit nach einem Update sofort die neue Fassung geladen wird und nie eine alte
 // Seite auf Skripte verweist, die es auf dem Server nicht mehr gibt. Ohne Netz kommt die gespeicherte Fassung.
 // Skripte, Styles, Bilder: Dateinamen enthalten einen Prüfwert – aus dem Zwischenspeicher, sonst aus dem Netz.
-const CACHE = 'tz-einsatztagebuch-v3';
+const CACHE = 'tz-einsatztagebuch-v4';
 const VORAB = ['./', 'index.html', 'anleitung.html', 'manifest.webmanifest', 'icons/icon.svg'];
 
 // Die Seiten nennen ihre Skripte und Styles (assets/…) – beim Installieren gleich mit ablegen,
