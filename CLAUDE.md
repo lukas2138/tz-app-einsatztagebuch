@@ -31,4 +31,7 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Verbundene Geräte (Issue #14): `src/kopplung.ts` (Technik, samt `test/kopplung.test.ts` gleichlautend in allen fünf Apps –
   Änderungen überall nachziehen), `src/empfang.ts` (Dialog „Geräte verbinden“), `src/posteingang.ts` (Ablage). Eine Übergabe wird
   erst bestätigt, wenn sie im Posteingang gespeichert ist. `VITE_PEER_SERVER` muss in allen Apps gleich sein.
+- Kopplung ohne Internet (Issue #15): `src/offline.ts` (Code und Leitung), `src/codeaustausch.ts` (QR-Code, Datei, Kamera, Handscanner),
+  `src/qrleser.ts` und `test/offline.test.ts`, gleichlautend in allen fünf Apps. Ändert sich der Aufbau des Codes, die Ziffer im
+  Kennzeichen (`TKA1`/`TKB1`) erhöhen. `public/sw.js` ist bis auf den Namen des Zwischenspeichers in allen fünf gleich.
 - `src/pdfdaten.ts` gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung, tz-app-atemschutzueberwachung und tz-app-abstuetzen.

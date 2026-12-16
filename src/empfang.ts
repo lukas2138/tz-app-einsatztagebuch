@@ -1,7 +1,10 @@
 // „Geräte verbinden“ im Einsatztagebuch (Issue #14): Code anzeigen, Anfrage zulassen, verbundene Geräte verwalten.
+// „Ohne Internet koppeln“ (Issue #15): Code des anderen Geräts einlesen, Antwort anzeigen.
 // Die Verbindung selbst steckt in kopplung.ts; was mit einer Übergabe geschieht, entscheidet main.ts.
 
 import { APP_NAME, CodeAngebot, EtbEmpfang, codeAnzeige, istQuelle, zufall, type Anfrage, type Dokument, type Geraet } from './kopplung';
+import { CodeEingabe, codeZeigen } from './codeaustausch';
+import { ANTWORT_FRIST_MS, antwortErstellen, type OfflineLeitung } from './offline';
 import { taktisch } from './zeit';
 
 const SCHLUESSEL = 'tz-einsatztagebuch-geraete';
@@ -80,14 +83,16 @@ export function geraeteVerbinden(o: {
   });
 
   function listeRendern(): void {
-    const geraete = ablage().geraete;
+    const gespeichert = ablage().geraete;
+    const direkt = empfang.ohneInternet;
+    const geraete = [...direkt, ...gespeichert];
     const verbunden = geraete.filter((g) => empfang.verbunden(g.id)).length;
     const knopf = $('btn-geraete');
     knopf.classList.toggle('verbunden', verbunden > 0);
     knopf.setAttribute('aria-label', `Geräte verbinden${geraete.length ? ` – ${verbunden} von ${geraete.length} verbunden` : ''}`);
-    $('geraete-zahl').textContent = haelt && geraete.length ? `${verbunden}/${geraete.length}` : '';
-    $('gv-tab').hidden = haelt || !geraete.length;
-    $('gv-netz').hidden = !haelt || !geraete.length || empfang.erreichbar;
+    $('geraete-zahl').textContent = (haelt && geraete.length) || direkt.length ? `${verbunden}/${geraete.length}` : '';
+    $('gv-tab').hidden = haelt || !gespeichert.length;
+    $('gv-netz').hidden = !haelt || !gespeichert.length || empfang.erreichbar;
     const ul = $('gv-liste');
     ul.innerHTML = '';
     if (!geraete.length) ul.innerHTML = '<li class="leer">Noch keine Geräte verbunden.</li>';
@@ -98,7 +103,7 @@ export function geraeteVerbinden(o: {
       const name = document.createElement('strong');
       name.textContent = g.name;
       const klein = document.createElement('small');
-      klein.textContent = `App ${APP_NAME[g.app]} · seit ${taktisch(g.seit)}${haelt ? (an ? ' · verbunden' : ' · nicht verbunden') : ''}`;
+      klein.textContent = `App ${APP_NAME[g.app]} · seit ${taktisch(g.seit)}${direkt.includes(g) ? ' · ohne Internet' : ''}${haelt || an ? (an ? ' · verbunden' : ' · nicht verbunden') : ''}`;
       text.append(name, klein);
       const weg = document.createElement('button');
       weg.className = 'knopf klein gefahr';
@@ -204,5 +209,70 @@ export function geraeteVerbinden(o: {
   });
   $('gv-ablehnen').addEventListener('click', () => anfrage?.ablehnen());
   $('gv-schliessen').addEventListener('click', () => dlg.close());
+  // ---------- Ohne Internet (Issue #15) ----------
+  const dlgOffline = $<HTMLDialogElement>('dlg-offline');
+  let warten: { leitung: OfflineLeitung; ende: number } | null = null;
+
+  const ergebnis = (text: string, art: 'ok' | 'fehler' | '' = ''): void => {
+    const s = $('of-ergebnis');
+    s.textContent = text;
+    s.className = 'qrl-status' + (art ? ' ' + art : '');
+  };
+  /** zurück zu Schritt 1; eine noch nicht zustande gekommene Verbindung wird verworfen */
+  function offlineNeu(): void {
+    const w = warten;
+    warten = null;
+    w?.leitung.close();
+    $('of-schritt-lesen').hidden = false;
+    $('of-schritt-zeigen').hidden = true;
+    eingabe.leeren();
+    ergebnis('');
+  }
+  const eingabe = new CodeEingabe(async (code) => {
+    const a = await antwortErstellen(code);
+    eingabe.leeren();
+    const w = { leitung: a.leitung, ende: Date.now() + ANTWORT_FRIST_MS };
+    warten = w;
+    a.leitung.on('open', () => {
+      if (warten !== w) return;
+      warten = null;
+      empfang.direktAnnehmen(a.leitung, { id: zufall(8), name: a.name, app: a.app, schluessel: '', seit: new Date().toISOString() });
+      offlineNeu();
+      ergebnis(`✓ „${a.name}“ ist verbunden. Für ein weiteres Gerät den nächsten Code einlesen.`, 'ok');
+      o.melden(`„${a.name}“ ist verbunden.`);
+    });
+    $('of-name').textContent = a.name;
+    $('of-app').textContent = APP_NAME[a.app];
+    codeZeigen(a.code, `Kopplung 2 Antwort an ${a.name}.txt`, `Antwort des Einsatztagebuchs an „${a.name}“. In der App ${APP_NAME[a.app]} unter „Ohne Internet koppeln“ bei Schritt 2 einlesen.`);
+    $('of-schritt-lesen').hidden = true;
+    $('of-schritt-zeigen').hidden = false;
+    ergebnis('');
+    fristZeigen();
+  });
+  function fristZeigen(): void {
+    if (!warten) return;
+    const s = Math.round((warten.ende - Date.now()) / 1000);
+    if (s <= 0) {
+      offlineNeu();
+      ergebnis('Die Antwort wurde nicht rechtzeitig eingelesen. Bitte den Code des anderen Geräts noch einmal einlesen.', 'fehler');
+      return;
+    }
+    $('of-frist').textContent = `einlesen innerhalb von ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+  }
+  setInterval(fristZeigen, 1000);
+
+  $('gv-offline').addEventListener('click', () => {
+    dlg.close();
+    if (!warten) offlineNeu();
+    dlgOffline.showModal();
+  });
+  $('of-neu').addEventListener('click', offlineNeu);
+  $('of-schliessen').addEventListener('click', () => dlgOffline.close());
+  // Die Antwort gilt weiter, auch wenn das Fenster zwischendurch geschlossen wird
+  dlgOffline.addEventListener('close', () => eingabe.stoppen());
+  window.addEventListener('beforeunload', (ev) => {
+    if (empfang.ohneInternet.length) ev.preventDefault();
+  });
+
   listeRendern();
 }

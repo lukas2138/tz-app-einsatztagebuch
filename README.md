@@ -58,7 +58,8 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf
     zwei Geräten getrennt weitergeführt, wird die eingelesene Fassung als eigenes ETB abgelegt (nichts wird überschrieben).
 - **Geräte verbinden**: „⇆ Geräte verbinden“ koppelt die Apps Meldung, Einsatzauftrag, Atemschutzüberwachung und Abstützungen auf
-  anderen Geräten über einen 6-stelligen Code (WebRTC über PeerJS, Internet nötig). Übergaben landen im **Posteingang** und werden
+  anderen Geräten über einen 6-stelligen Code (WebRTC über PeerJS, Internet nötig). Ohne Internet, im selben WLAN, geht die Kopplung per
+  QR-Code, Datei oder Handscanner in beide Richtungen. Übergaben landen im **Posteingang** und werden
   dort einzeln übernommen. Montagepläne der App „Abstützungen“ lassen sich auch auf demselben Gerät übergeben.
 - **Handy als QR-Scanner für den PC**: Am PC „QR-Code einlesen → Handy als Scanner“ zeigt einen Kopplungs-Code
   (`#scanner=…`); das Handy öffnet die App im Scanner-Modus und schickt jeden gelesenen QR-Code über einen
@@ -90,6 +91,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/unterschrift.ts` | Unterschriftenfeld |
 | `src/fernscanner.ts` | Handy als QR-Scanner für den PC (PeerJS/WebRTC) |
 | `src/kopplung.ts`, `src/empfang.ts`, `src/posteingang.ts` | Verbindung zu anderen Geräten, Dialog, Posteingang (eigene IndexedDB) |
+| `src/offline.ts`, `src/codeaustausch.ts` | Kopplung ohne Internet: Code bauen/lesen, anzeigen und einlesen |
 | `src/abstuetzung.ts` | Montagepläne aus der App „Abstützungen“ lesen |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
 | `src/speicher.ts` | localStorage (ETB) und IndexedDB (Anlagen) |
