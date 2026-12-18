@@ -4,6 +4,7 @@
 
 import { abgeschlossen, anlagenNr, verweise } from './etb';
 import { istTaktischeZeit, zeileTeilen } from './einsatzdaten';
+import { aenderungenMarkieren, type Stueck } from './vergleich';
 import type { Eintrag, Etb, Unterschrift } from './typen';
 
 export const SEITE = { b: 595.28, h: 841.89 };
@@ -131,10 +132,81 @@ function einsatzdatenBausteine(text: string, messen: Messen): Baustein[] {
   return aus;
 }
 
-export function bausteine(e: Eintrag, hinweisListe: string[], messen: Messen): { darstellung: Baustein[]; bemerkungen: Baustein[] } {
+/** Bricht hervorgehobene Stücke (Korrektur) auf die Breite um; geänderte Wörter fett. */
+export function stueckeBausteine(stuecke: Stueck[], breite: number, messen: Messen): Baustein[] {
+  // in Wörter mit Schnitt zerlegen, harte Umbrüche erhalten
+  const zeilen: [string, Schnitt][][] = [[]];
+  for (const st of stuecke) {
+    const sch: Schnitt = st.neu ? 'b' : 'n';
+    st.text.split(/(\n)/).forEach((teil) => {
+      if (teil === '\n') zeilen.push([]);
+      else if (teil) zeilen.at(-1)?.push(...teil.split(/( +)/).filter(Boolean).map((w): [string, Schnitt] => [w, sch]));
+    });
+  }
+  const aus: Baustein[] = [];
+  const zeile = (teile: [string, Schnitt][]): void => {
+    // gleiche Schnitte zusammenfassen, Leerzeichen am Zeilenende weglassen
+    while (teile.length && /^ +$/.test(teile.at(-1)?.[0] ?? '')) teile.pop();
+    const z: [string, Schnitt][] = [];
+    for (const [t, sch] of teile) {
+      const l = z.at(-1);
+      if (l && l[1] === sch) l[0] += t;
+      else z.push([t, sch]);
+    }
+    aus.push({ art: 'text', text: z.map(([t]) => t).join(''), schnitt: 'n', h: ZEILENABSTAND, teile: z });
+  };
+  for (const woerterZeile of zeilen) {
+    let aktuell: [string, Schnitt][] = [];
+    let w = 0;
+    for (const [t, sch] of woerterZeile) {
+      const tb = messen(t, SCHRIFT, sch);
+      if (/^ +$/.test(t)) {
+        if (aktuell.length) {
+          aktuell.push([t, sch]);
+          w += tb;
+        }
+        continue;
+      }
+      if (w + tb > breite && aktuell.length) {
+        zeile(aktuell);
+        aktuell = [];
+        w = 0;
+      }
+      if (tb > breite) {
+        // überlanges Wort zeichenweise teilen
+        for (const stueck of umbrechen(t, breite, messen, SCHRIFT, sch)) {
+          if (aktuell.length) zeile(aktuell);
+          aktuell = [[stueck, sch]];
+          w = messen(stueck, SCHRIFT, sch);
+        }
+        continue;
+      }
+      aktuell.push([t, sch]);
+      w += tb;
+    }
+    zeile(aktuell);
+  }
+  return aus;
+}
+
+function darstellungText(e: Eintrag, bezugText: string | undefined, messen: Messen): Baustein[] {
+  if (e.art === 'einsatzdaten') return einsatzdatenBausteine(e.text, messen);
+  if (e.art === 'korrektur' && bezugText !== undefined && e.text.trim()) {
+    return stueckeBausteine(aenderungenMarkieren(bezugText, e.text), breiteDarstellung, messen);
+  }
+  return textBausteine(e.text, breiteDarstellung, messen, 'n');
+}
+
+/** `bezugText`: Text des korrigierten Eintrags – bei Korrekturen werden Änderungen dagegen fett gesetzt. */
+export function bausteine(
+  e: Eintrag,
+  hinweisListe: string[],
+  messen: Messen,
+  bezugText?: string
+): { darstellung: Baustein[]; bemerkungen: Baustein[] } {
   const darstellung = [
     ...textBausteine(VERMERK[e.art](e), breiteDarstellung, messen, 'b'),
-    ...(e.art === 'einsatzdaten' ? einsatzdatenBausteine(e.text, messen) : textBausteine(e.text, breiteDarstellung, messen, 'n')),
+    ...darstellungText(e, bezugText, messen),
     ...e.sig.map((sig): Baustein => ({ art: 'sig', sig, h: UNTERSCHRIFT_H })),
   ];
   const bemerkungen = [
@@ -168,7 +240,8 @@ export function seitenAufteilen(etb: Etb, messen: Messen): Seite[] {
   };
 
   for (const e of etb.eintraege) {
-    let { darstellung, bemerkungen } = bausteine(e, hw.get(e.nr) ?? [], messen);
+    const bezugText = e.art === 'korrektur' ? etb.eintraege.find((x) => x.nr === e.bezug)?.text : undefined;
+    let { darstellung, bemerkungen } = bausteine(e, hw.get(e.nr) ?? [], messen, bezugText);
     let fortsetzung = false;
     for (;;) {
       const noetig = Math.max(summe(darstellung), summe(bemerkungen), ZEILENABSTAND) + 2 * RAND;

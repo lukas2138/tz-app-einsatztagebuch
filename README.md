@@ -21,7 +21,7 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   Spalten *Darstellung der Ereignisse* und *Bemerkungen*.
 - **Unveränderlich**: Eingetragenes kann weder geändert noch gelöscht werden.
   - **Ändern** (Eintrag auswählen → „Ändern“) erstellt einen **neuen Eintrag** mit dem Vermerk
-    „KORREKTUR zu Lfd. Nr. n“. Der ursprüngliche Eintrag bleibt stehen; in seinen Bemerkungen wird
+    „KORREKTUR zu Lfd. Nr. n“. Die getätigten Korrekturen (neue/geänderte Wörter) stehen im Korrektureintrag fett (`src/vergleich.ts`). Der ursprüngliche Eintrag bleibt stehen; in seinen Bemerkungen wird
     „korrigiert durch Lfd. Nr. m“ angezeigt.
   - **Prüfkette**: Jeder Eintrag trägt eine SHA-256-Prüfsumme über die vorige Prüfsumme und seinen Inhalt.
     Wird gespeicherter Inhalt außerhalb der App verändert, zeigt die App ab welcher Lfd. Nr.

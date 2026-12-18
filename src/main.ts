@@ -5,6 +5,7 @@ import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePer
 import { pruefen, sha256 } from './kette';
 import { ALARMIERUNGSWEGE, FELDER, istLeer, istTaktischeZeit, leereEinsatzdaten, zeileTeilen, zeitGueltig, zeitVereinheitlichen, type Feld } from './einsatzdaten';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
+import { aenderungenMarkieren } from './vergleich';
 import { anlageName as lkAnlageName, eintragVorschlag as lkEintragVorschlag, lagekarteAusPdf, lagekarteHerkunftErlaubt } from './lagekarte';
 import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageName, eintragVorschlag as abEintragVorschlag } from './abstuetzung';
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
@@ -261,6 +262,15 @@ function zeitHtml(iso: string): string {
   return `${t.slice(0, 2)}<b>${t.slice(2, 6)}</b>${t.slice(6)}`;
 }
 
+/** Korrektureintrag: gegenüber dem korrigierten Eintrag neue oder geänderte Wörter fett (Issue #22) */
+function korrekturHtml(etb: Etb, e: Eintrag): string {
+  const alt = etb.eintraege.find((x) => x.nr === e.bezug)?.text;
+  if (alt === undefined) return esc(e.text);
+  return aenderungenMarkieren(alt, e.text)
+    .map((st) => (st.neu ? `<b class="korr-neu">${esc(st.text)}</b>` : esc(st.text)))
+    .join('');
+}
+
 /** Lfd. Nr. 1 „EINSATZDATEN“: Beschriftung fett, taktische Zeit mit fetter Uhrzeit */
 function einsatzdatenHtml(text: string): string {
   return text
@@ -304,7 +314,7 @@ async function tabelleRendern(): Promise<void> {
     html += `<tr class="zeile${gewaehlt === e.nr ? ' gewaehlt' : ''}${korrigiert ? ' korrigiert' : ''}" data-nr="${e.nr}">
       <td class="nr">${e.nr}</td>
       <td class="zeit" title="${esc(klartext(e.zeit))}">${zeitHtml(e.zeit)}</td>
-      <td class="text">${vermerk ? `<span class="vermerk">${esc(vermerk)}</span>` : ''}${e.art === 'einsatzdaten' ? einsatzdatenHtml(e.text) : esc(e.text)}${e.sig.map(sigHtml).join('')}</td>
+      <td class="text">${vermerk ? `<span class="vermerk">${esc(vermerk)}</span>` : ''}${e.art === 'einsatzdaten' ? einsatzdatenHtml(e.text) : e.art === 'korrektur' ? korrekturHtml(etb, e) : esc(e.text)}${e.sig.map(sigHtml).join('')}</td>
       <td class="bem">${esc(e.bem)}${e.anlagen.map((a, i) => anlageHtml(e, a, i)).join('')}${(hw.get(e.nr) ?? [])
         .map((t) => `<span class="hinweis-zeile">${esc(t)}</span>`)
         .join('')}</td>
