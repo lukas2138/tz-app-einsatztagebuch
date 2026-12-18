@@ -7,6 +7,7 @@ import { ALARMIERUNGSWEGE, FELDER, istLeer, istTaktischeZeit, leereEinsatzdaten,
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
 import { aenderungenMarkieren } from './vergleich';
 import { anlageName as lkAnlageName, eintragVorschlag as lkEintragVorschlag, lagekarteAusPdf, lagekarteHerkunftErlaubt } from './lagekarte';
+import { anlageName as gbAnlageName, bezeichnung as gbBezeichnung, eintragVorschlag as gbEintragVorschlag, gefaehrdungAusPdf, gefaehrdungHerkunftErlaubt } from './gefaehrdung';
 import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageName, eintragVorschlag as abEintragVorschlag } from './abstuetzung';
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
 import { KANAL, type KanalNachricht, type Quelle } from './kanal';
@@ -478,6 +479,14 @@ const QUELLE = {
     nachricht: 'tz-lagekarte',
     erlaubt: lagekarteHerkunftErlaubt,
   },
+  gefaehrdung: {
+    app: 'Gefährdungsbeurteilung',
+    was: 'die Gefährdungsbeurteilung',
+    knopf: '⚠ Gefährdung übernehmen',
+    titel: '⚠ Gefährdung',
+    nachricht: 'tz-gefaehrdung',
+    erlaubt: gefaehrdungHerkunftErlaubt,
+  },
   erfassungsbogen: {
     app: 'Erfassungsbogen',
     was: 'der Erfassungsbogen',
@@ -528,6 +537,10 @@ async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Geles
     const s = await meldekopfAusPdf(bytes);
     return { name: mkAnlageName(s), v: mkEintragVorschlag(s), bezeichnung: mkBezeichnung(s) };
   }
+  if (quelle === 'gefaehrdung') {
+    const g = await gefaehrdungAusPdf(bytes);
+    return { name: gbAnlageName(g), v: gbEintragVorschlag(g), bezeichnung: gbBezeichnung(g) };
+  }
   if (quelle === 'lagekarte') {
     const l = await lagekarteAusPdf(bytes);
     return { name: lkAnlageName(l), v: lkEintragVorschlag(l), bezeichnung: `Lagekarte Stand ${taktisch(l.stand)}` };
@@ -537,7 +550,7 @@ async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Geles
 }
 
 /**
- * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“, „Abstützungen“ bzw. „Lagekarte“ einen neuen Eintrag vor:
+ * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“, „Abstützungen“, „Lagekarte“ bzw. „Gefährdungsbeurteilung“ einen neuen Eintrag vor:
  * Text in „Darstellung der Ereignisse“ (und „Bemerkungen“), die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
  * `einzeln`: nur in ein leeres Formular übernehmen (Posteingang), damit nicht zwei Übergaben in einem Eintrag landen.
  * `vorgelesen`: schon gelesene Daten mit eigener Anlage statt der PDF (QR-Code des Erfassungsbogens, Issue #19).
@@ -724,7 +737,7 @@ async function uebernahmeDatei(input: HTMLInputElement, quelle: Quelle): Promise
   melden(await uebernahmeVorbereiten(new Uint8Array(await datei.arrayBuffer()), quelle), 8000);
 }
 
-/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang, #abstuetzung-empfang, #lagekarte-empfang). */
+/** Direkte Übergabe aus einer dieser Apps auf demselben Gerät (#meldung-empfang, #atemschutz-empfang, #einsatzauftrag-empfang, #abstuetzung-empfang, #lagekarte-empfang, #gefaehrdung-empfang). */
 function uebernahmeEmpfangen(quelle: Quelle): void {
   const q = QUELLE[quelle];
   const absender = window.opener as Window | null;
@@ -1143,6 +1156,7 @@ $('f-atemschutz').addEventListener('change', (ev) => uebernahmeDatei(ev.target a
 $('f-einsatzauftrag').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'einsatzauftrag').catch(fehler));
 $('f-erfassungsbogen').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'erfassungsbogen').catch(fehler));
 $('f-meldekopf').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'meldekopf').catch(fehler));
+$('f-gefaehrdung').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'gefaehrdung').catch(fehler));
 const btnKorrektur = $<HTMLButtonElement>('ko-ok');
 btnKorrektur.addEventListener('click', () => void mitKnopf(btnKorrektur, korrekturUebernehmen));
 $('ko-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-korrektur').close());

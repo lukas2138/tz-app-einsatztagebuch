@@ -68,10 +68,12 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
     werden sie aus einer ETB-Datei ergänzt (neue Einträge in der Datei werden mit übernommen).
   - Beim Einlesen eines bereits vorhandenen ETB werden nur die neuen Einträge ergänzt. Wurde dasselbe ETB auf
     zwei Geräten getrennt weitergeführt, wird die eingelesene Fassung als eigenes ETB abgelegt (nichts wird überschrieben).
-- **Geräte verbinden**: „⇆ Geräte verbinden“ koppelt die Apps Meldung, Einsatzauftrag, Atemschutzüberwachung, Abstützungen und Lagekarte auf
+- **Geräte verbinden**: „⇆ Geräte verbinden“ koppelt die Apps Meldung, Einsatzauftrag, Atemschutzüberwachung, Abstützungen, Lagekarte und Gefährdungsbeurteilung auf
   anderen Geräten über einen 6-stelligen Code (WebRTC über PeerJS, Internet nötig). Ohne Internet, im selben WLAN, geht die Kopplung per
   QR-Code, Datei oder Handscanner in beide Richtungen. Übergaben landen im **Posteingang** und werden
-  dort einzeln übernommen. Montagepläne der App „Abstützungen“ und Zwischenstände der App „Lagekarte“ lassen sich auch auf demselben Gerät übergeben.
+  dort einzeln übernommen. Montagepläne der App „Abstützungen“, Zwischenstände der App „Lagekarte“ und Beurteilungen der App „Gefährdungsbeurteilung“ lassen sich auch auf demselben Gerät übergeben.
+- **Gefährdungsbeurteilung übernehmen** (Issue #25): PDFs der App „Gefährdungsbeurteilung“ über „⚠ Gefährdung übernehmen“ oder direkt per
+  „→ An ETB übergeben“; Eintrag mit Gesamtbewertung, Gefahren mit hoch/mittel und Erfasser, die PDF als Anlage.
 - **Handy als QR-Scanner für den PC**: Am PC „QR-Code einlesen → Handy als Scanner“ zeigt einen Kopplungs-Code
   (`#scanner=…`); das Handy öffnet die App im Scanner-Modus und schickt jeden gelesenen QR-Code über einen
   WebRTC-Datenkanal (Ende-zu-Ende verschlüsselt) an den PC. Verbindungsaufbau über den öffentlichen PeerJS-Dienst;
@@ -109,6 +111,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/erfassungsbogen.ts`, `src/erfassungsbogen-etb.ts` | Erfassungsbogen von erfassungsbogen.app lesen (`erfassungsbogen.ts` gleichlautend in tz-app-kraefteuebersicht; Vokabulare aus wattnpapa/bos-vokabulare, EUPL-1.2) |
 | `src/meldekopf.ts` | Sammel-PDF des Meldekopfs lesen (Auswahl der geltenden Fassung wie in wattnpapa/meldekopf, EUPL-1.2) |
 | `src/lagekarte.ts` | Zwischenstände aus der App „Lagekarte“ lesen |
+| `src/gefaehrdung.ts` | Beurteilungen aus der App „Gefährdungsbeurteilung“ lesen |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
 | `src/speicher.ts` | localStorage (ETB) und IndexedDB (Anlagen) |
 | `test/` | Tests |
