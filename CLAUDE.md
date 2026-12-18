@@ -44,3 +44,5 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - QR-Codes des Erfassungsbogens (Issue #19): `src/erfassungsbogen-qr.ts` (gleichlautend in tz-app-kraefteuebersicht) mit dem Codec aus `src/eeb/`
   (unverändert aus wattnpapa/eeb-format, Stand in `src/eeb/HERKUNFT.md`, nie von Hand ändern). Vom Nutzer entschieden (Variante A): Anlage ist der
   Bogen als `.json` im Format von erfassungsbogen.app, keine selbst erzeugte PDF.
+- Meldekopf von meldekopf.erfassungsbogen.app (Issue #23, keine TZ-App): Sammel-PDFs tragen `einsatz-sammlung.json` (Umschlag `eeb-einsatz`) und
+  `einsatz.json` (Bögen). Gelesen in `src/meldekopf.ts` mit `bogenLesen` aus `src/erfassungsbogen.ts`. Nur Einlesen, keine direkte Übergabe.
