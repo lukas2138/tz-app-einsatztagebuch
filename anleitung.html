@@ -67,8 +67,29 @@
         <li>Sobald „Einsatz“ ausgefüllt ist, wird <strong>„Datum“</strong> automatisch im Format <code>TTMMMJJ</code> gesetzt,
           z. B. <code>13DEZ26</code>.</li>
         <li><strong>„Seite“</strong> zählt die App selbst – sie zeigt, wie viele Seiten das ETB in der PDF hat.</li>
+        <li>Bei Bedarf die <strong>Einsatzdaten</strong> ausfüllen (siehe unten).</li>
       </ol>
       <p class="hinweis">🔒 Nach dem ersten Eintrag sind „Einsatz“ und „Datum“ festgeschrieben und lassen sich nicht mehr ändern.</p>
+
+      <h3 id="einsatzdaten">Einsatzdaten</h3>
+      <p>Unter dem Kopf steht bis zum ersten Eintrag der Bereich <strong>„Einsatzdaten“</strong>. <strong>Alle Felder sind freiwillig.</strong></p>
+      <ul>
+        <li><strong>Alarmierungsweg</strong> – Auswahl: Alarmierungs-App / SMS, DME (Funkmeldeempfänger), Funk, Persönlich,
+          Sonstiges (Freitext) oder Telefon. Bei „Sonstiges“ erscheint ein Feld für eine eigene Beschreibung.</li>
+        <li><strong>Alarmierungszeitpunkt</strong> – in taktischer Form <code>TThhmmMMMJJ</code>, z. B. <code>180947DEZ26</code>.
+          <strong>„Jetzt“</strong> trägt die aktuelle Zeit ein. Eine falsche Schreibweise wird rot markiert; damit lässt sich nicht
+          eintragen.</li>
+        <li><strong>Anforderer</strong>, <strong>Einsatzort</strong>, <strong>Auftrag</strong>, <strong>Ansprechpartner</strong>
+          und <strong>Fernm.-Verb.</strong> (Fernmeldeverbindung, z. B. Funkkanal, Rufname, Telefon) – freier Text.</li>
+      </ul>
+      <p>Beim ersten Eintragen setzt die App die Einsatzdaten automatisch als <strong>Lfd. Nr. 1 „EINSATZDATEN“</strong> an den
+        Anfang des Einsatztagebuchs – mit derselben Uhrzeit wie der erste Eintrag, der dann Lfd. Nr. 2 bekommt (der Knopf zeigt
+        das: „Eintragen als Lfd. Nr. 2“). In App und PDF stehen die Beschriftungen fett, beim Alarmierungszeitpunkt auch die
+        Uhrzeit (hhmm). Leere Felder werden weggelassen; <strong>sind alle Felder leer, entfällt Lfd. Nr. 1</strong>.</p>
+      <p class="hinweis">🔒 Bis zum ersten Eintrag sind die Einsatzdaten änderbar. Danach sind sie wie jeder Eintrag
+        festgeschrieben – Ergänzungen und Änderungen (z. B. ein Ansprechpartner, der erst vor Ort bekannt wird) über
+        <a href="#korrektur">„Ändern“</a> als „KORREKTUR zu Lfd. Nr. 1“. Ein per Link, QR-Code oder Datei weitergegebenes ETB
+        ohne Einträge enthält die bis dahin erfassten Einsatzdaten.</p>
     </section>
 
     <section class="karte" id="eintragen">

@@ -61,6 +61,40 @@
         </div>
       </section>
 
+      <section class="karte einsatzdaten" id="einsatzdaten" hidden>
+        <div class="abschnitt-kopf">
+          <h2>Einsatzdaten</h2>
+        </div>
+        <p class="hinweis">Alle Felder sind freiwillig. Sie werden beim ersten Eintragen automatisch als Lfd. Nr. 1 „EINSATZDATEN“ an den Anfang des Einsatztagebuchs gesetzt.</p>
+        <div class="ed-raster">
+          <label class="feld">Alarmierungsweg
+            <select id="ed-alarmierungsweg">
+              <option value="">– bitte wählen –</option>
+              <option>Alarmierungs-App / SMS</option>
+              <option>DME (Funkmeldeempfänger)</option>
+              <option>Funk</option>
+              <option>Persönlich</option>
+              <option value="Sonstiges">Sonstiges (Freitext)</option>
+              <option>Telefon</option>
+            </select>
+            <input id="ed-alarmierungsweg-frei" autocomplete="off" placeholder="Alarmierungsweg beschreiben" hidden>
+          </label>
+          <label class="feld">Alarmierungszeitpunkt
+            <span class="ed-zeit">
+              <input id="ed-alarmierungszeitpunkt" autocomplete="off" placeholder="z. B. 180947DEZ26" spellcheck="false">
+              <button type="button" class="knopf" id="ed-jetzt" title="Aktuelle Zeit eintragen">Jetzt</button>
+            </span>
+            <small class="ed-format" id="ed-zeit-hinweis">Format TThhmmMMMJJ</small>
+          </label>
+          <label class="feld">Anforderer<input id="ed-anforderer" autocomplete="off"></label>
+          <label class="feld">Einsatzort<input id="ed-einsatzort" autocomplete="off"></label>
+          <label class="feld ed-breit">Auftrag<textarea id="ed-auftrag" rows="3"></textarea></label>
+          <label class="feld">Ansprechpartner<input id="ed-ansprechpartner" autocomplete="off"></label>
+          <label class="feld">Fernm.-Verb.<input id="ed-fernmeldeverbindung" autocomplete="off" placeholder="z. B. Funkkanal, Rufname, Telefon"></label>
+        </div>
+        <p class="hinweis ed-schloss">🔒 Bis zum ersten Eintrag änderbar. Danach festgeschrieben – Ergänzungen und Änderungen als „KORREKTUR zu Lfd. Nr. 1“. Bleiben alle Felder leer, entfällt Lfd. Nr. 1.</p>
+      </section>
+
       <section class="karte" id="post" hidden>
         <div class="abschnitt-kopf">
           <h2>Posteingang <span class="marke grau" id="post-zahl"></span></h2>

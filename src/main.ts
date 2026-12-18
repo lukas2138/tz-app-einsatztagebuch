@@ -1,8 +1,9 @@
 import './style.css';
 import { anlageAufnehmen, dateiAnlagenUebernehmen, dateiErzeugen, groesseText } from './anlagen';
 import { TeileSammler, dateiLesen, linkFuer, lesen, qrInhalte, type Teil } from './codec';
-import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag } from './etb';
+import { ROLLE, abgeschlossen, anlagenNr, einsatzSetzen, eintragen, fuehrendePerson, zusammenfuehren, type NeuerEintrag, naechsteNr } from './etb';
 import { pruefen, sha256 } from './kette';
+import { ALARMIERUNGSWEGE, FELDER, istLeer, istTaktischeZeit, leereEinsatzdaten, zeileTeilen, zeitGueltig, zeitVereinheitlichen, type Feld } from './einsatzdaten';
 import { VERMERK, hinweise, seiteJeEintrag } from './layout';
 import { anlageName as lkAnlageName, eintragVorschlag as lkEintragVorschlag, lagekarteAusPdf, lagekarteHerkunftErlaubt } from './lagekarte';
 import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageName, eintragVorschlag as abEintragVorschlag } from './abstuetzung';
@@ -159,14 +160,64 @@ function render(): void {
   $('neu-ende').hidden = !zu;
   $('btn-uebergabe').toggleAttribute('disabled', zu || !etb.einsatz.trim());
   $('btn-abschluss').toggleAttribute('disabled', zu || !etb.einsatz.trim());
+  einsatzdatenRendern();
   formularRendern();
   void tabelleRendern();
   listeRendern();
 }
 
+// ---------- Einsatzdaten (Issue #21) ----------
+
+const ED_FELD = (feld: Feld): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => $(`ed-${feld}`);
+const wegeListe = ALARMIERUNGSWEGE as readonly string[];
+
+/** Karte „Einsatzdaten“ nur bis zum ersten Eintrag – danach stehen sie als Lfd. Nr. 1 im ETB. */
+function einsatzdatenRendern(): void {
+  const etb = aktiv;
+  const sichtbar = !etb.eintraege.length && !abgeschlossen(etb);
+  $('einsatzdaten').hidden = !sichtbar;
+  if (!sichtbar) return;
+  const d = etb.einsatzdaten ?? leereEinsatzdaten();
+  for (const { feld } of FELDER) {
+    const el = ED_FELD(feld);
+    if (document.activeElement === el) continue;
+    if (feld === 'alarmierungsweg') {
+      const frei = $<HTMLInputElement>('ed-alarmierungsweg-frei');
+      const bekannt = !d.alarmierungsweg || (wegeListe.includes(d.alarmierungsweg) && d.alarmierungsweg !== 'Sonstiges');
+      el.value = bekannt ? d.alarmierungsweg : 'Sonstiges';
+      frei.hidden = bekannt;
+      if (document.activeElement !== frei) frei.value = bekannt || d.alarmierungsweg === 'Sonstiges' ? '' : d.alarmierungsweg;
+    } else el.value = d[feld];
+  }
+  zeitPruefen();
+}
+
+function zeitPruefen(): void {
+  const el = $<HTMLInputElement>('ed-alarmierungszeitpunkt');
+  const ok = zeitGueltig(el.value);
+  el.classList.toggle('fehler', !ok);
+  const h = $('ed-zeit-hinweis');
+  h.classList.toggle('fehler', !ok);
+  h.textContent = ok ? 'Format TThhmmMMMJJ' : 'Bitte im Format TThhmmMMMJJ angeben, z. B. 180947DEZ26';
+}
+
+function einsatzdatenSichern(): void {
+  if (aktiv.eintraege.length) return;
+  const d = leereEinsatzdaten();
+  for (const { feld } of FELDER) d[feld] = ED_FELD(feld).value;
+  const frei = $<HTMLInputElement>('ed-alarmierungsweg-frei');
+  frei.hidden = d.alarmierungsweg !== 'Sonstiges';
+  if (d.alarmierungsweg === 'Sonstiges' && frei.value.trim()) d.alarmierungsweg = frei.value.trim();
+  if (istLeer(d)) delete aktiv.einsatzdaten;
+  else aktiv.einsatzdaten = d;
+  speicher.speichere(aktiv);
+  zeitPruefen();
+  formularRendern();
+}
+
 function formularRendern(): void {
   const etb = aktiv;
-  $('neu-nr').textContent = String((etb.eintraege.at(-1)?.nr ?? 0) + 1);
+  $('neu-nr').textContent = String(naechsteNr(etb));
   const banner = $('neu-banner');
   banner.hidden = modus.art === 'eintrag';
   if (modus.art === 'korrektur') $('neu-banner-text').textContent = `Korrektur zu Lfd. Nr. ${modus.bezug} – der ursprüngliche Eintrag bleibt unverändert erhalten.`;
@@ -210,6 +261,20 @@ function zeitHtml(iso: string): string {
   return `${t.slice(0, 2)}<b>${t.slice(2, 6)}</b>${t.slice(6)}`;
 }
 
+/** Lfd. Nr. 1 „EINSATZDATEN“: Beschriftung fett, taktische Zeit mit fetter Uhrzeit */
+function einsatzdatenHtml(text: string): string {
+  return text
+    .split('\n')
+    .map((z) => {
+      const t = zeileTeilen(z);
+      if (!t) return esc(z);
+      const w = t.wert.trim();
+      const wert = istTaktischeZeit(w) ? `${esc(w.slice(0, 2))}<b>${esc(w.slice(2, 6))}</b>${esc(w.slice(6))}` : esc(w);
+      return `<span class="ed-label">${esc(t.label)}</span> ${wert}`;
+    })
+    .join('\n');
+}
+
 function sigHtml(s: Unterschrift): string {
   const bild = s.bild ? `<img src="${esc(s.bild)}" alt="Unterschrift ${esc(s.name)}">` : '<span class="sig-frei" title="Unterschrift auf dem Ausdruck"></span>';
   return `<span class="sig"><small>${esc(s.rolle)}:</small>${bild}<span>${esc(s.name)}${s.funktion ? ` (${esc(s.funktion)})` : ''}</span></span>`;
@@ -239,7 +304,7 @@ async function tabelleRendern(): Promise<void> {
     html += `<tr class="zeile${gewaehlt === e.nr ? ' gewaehlt' : ''}${korrigiert ? ' korrigiert' : ''}" data-nr="${e.nr}">
       <td class="nr">${e.nr}</td>
       <td class="zeit" title="${esc(klartext(e.zeit))}">${zeitHtml(e.zeit)}</td>
-      <td class="text">${vermerk ? `<span class="vermerk">${esc(vermerk)}</span>` : ''}${esc(e.text)}${e.sig.map(sigHtml).join('')}</td>
+      <td class="text">${vermerk ? `<span class="vermerk">${esc(vermerk)}</span>` : ''}${e.art === 'einsatzdaten' ? einsatzdatenHtml(e.text) : esc(e.text)}${e.sig.map(sigHtml).join('')}</td>
       <td class="bem">${esc(e.bem)}${e.anlagen.map((a, i) => anlageHtml(e, a, i)).join('')}${(hw.get(e.nr) ?? [])
         .map((t) => `<span class="hinweis-zeile">${esc(t)}</span>`)
         .join('')}</td>
@@ -1017,6 +1082,22 @@ $<HTMLInputElement>('f-einsatz').addEventListener('input', (ev) => {
   }
 });
 $('f-einsatz').addEventListener('change', () => render());
+
+for (const { feld } of FELDER) ED_FELD(feld).addEventListener('input', einsatzdatenSichern);
+$('ed-alarmierungsweg').addEventListener('change', () => {
+  einsatzdatenSichern();
+  if ($<HTMLSelectElement>('ed-alarmierungsweg').value === 'Sonstiges') $<HTMLInputElement>('ed-alarmierungsweg-frei').focus();
+});
+$('ed-alarmierungsweg-frei').addEventListener('input', einsatzdatenSichern);
+$('ed-alarmierungszeitpunkt').addEventListener('change', () => {
+  const el = $<HTMLInputElement>('ed-alarmierungszeitpunkt');
+  el.value = zeitVereinheitlichen(el.value);
+  einsatzdatenSichern();
+});
+$('ed-jetzt').addEventListener('click', () => {
+  $<HTMLInputElement>('ed-alarmierungszeitpunkt').value = taktisch(new Date());
+  einsatzdatenSichern();
+});
 
 $('f-text').addEventListener('input', entwurfSichern);
 $('f-bem').addEventListener('input', entwurfSichern);

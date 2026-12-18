@@ -13,6 +13,9 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 - **Kopf wie Vorlage**: Feld *Einsatz*; *Datum* oben rechts wird beim ersten Ausfüllen von *Einsatz*
   automatisch im Format `TTMMMJJ` gesetzt (z. B. `13DEZ26`). *Seite x von y* wird automatisch gezählt.
   Einsatz und Datum sind ab dem ersten Eintrag festgeschrieben.
+- **Einsatzdaten** (alle freiwillig): Alarmierungsweg, Alarmierungszeitpunkt (`TThhmmMMMJJ`), Anforderer, Auftrag,
+  Einsatzort, Ansprechpartner, Fernm.-Verb. Bis zum ersten Eintrag änderbar; beim ersten Eintragen automatisch als
+  Lfd. Nr. 1 „EINSATZDATEN“ an den Anfang gesetzt (Issue #21, `src/einsatzdaten.ts`), danach nur per Korrektur.
 - **Einträge**: *Lfd. Nr.* und *Datum / Uhrzeit* werden beim Eintragen automatisch vergeben –
   taktische Form `TThhmmMMMJJ` (z. B. `131534DEZ26`), Ortszeit des Geräts.
   Spalten *Darstellung der Ereignisse* und *Bemerkungen*.
@@ -84,6 +87,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `index.html`, `src/style.css` | Oberfläche (Design wie TZ-App Schadenkonten) |
 | `anleitung.html` | Anleitung – bei jeder Änderung mitpflegen |
 | `src/main.ts` | Bedienung |
+| `src/einsatzdaten.ts` | Einsatzdaten (Felder, Prüfung der Zeitangabe, Text von Lfd. Nr. 1) |
 | `src/etb.ts` | Fachlogik: Eintragen, Korrektur, Übergabe/Abschluss, Zusammenführen |
 | `src/kette.ts` | Prüfkette (SHA-256) |
 | `src/zeit.ts` | taktische Datum-Zeit-Gruppe |

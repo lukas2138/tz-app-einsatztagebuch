@@ -3,6 +3,7 @@
 // Die Aufteilung wird für die PDF und für die Seitenzählung in der App gleich berechnet.
 
 import { abgeschlossen, anlagenNr, verweise } from './etb';
+import { istTaktischeZeit, zeileTeilen } from './einsatzdaten';
 import type { Eintrag, Etb, Unterschrift } from './typen';
 
 export const SEITE = { b: 595.28, h: 841.89 };
@@ -23,7 +24,7 @@ export type Schnitt = 'n' | 'b' | 'i';
 export type Messen = (text: string, groesse: number, schnitt: Schnitt) => number;
 
 export type Baustein =
-  | { art: 'text'; text: string; schnitt: Schnitt; h: number }
+  | { art: 'text'; text: string; schnitt: Schnitt; h: number; /** gemischte Schnitte in einer Zeile (Einsatzdaten) */ teile?: [string, Schnitt][] }
   | { art: 'sig'; sig: Unterschrift; h: number };
 
 export interface Zeile {
@@ -92,6 +93,7 @@ export const VERMERK: Record<Eintrag['art'], (e: Eintrag) => string> = {
   anlage: (e) => `ANLAGE nachgereicht zu Lfd. Nr. ${e.bezug ?? '?'}`,
   uebergabe: () => 'ÜBERGABE des Einsatztagebuchs',
   abschluss: () => 'ABSCHLUSS des Einsatztagebuchs',
+  einsatzdaten: () => 'EINSATZDATEN',
 };
 
 /** Hinweise in „Bemerkungen“, die sich aus späteren Einträgen ergeben (der Eintrag selbst bleibt unverändert). */
@@ -105,10 +107,34 @@ export function hinweise(etb: Etb): Map<number, string[]> {
   return m;
 }
 
+/** Teile einer Zeile: Beschriftung fett, eine taktische Zeit mit fetter Uhrzeit (hhmm) */
+export function zeilenTeile(label: string, wert: string): [string, Schnitt][] {
+  const w = wert.trim();
+  const teile: [string, Schnitt][] = [[label + ' ', 'b']];
+  if (istTaktischeZeit(w)) teile.push([w.slice(0, 2), 'n'], [w.slice(2, 6), 'b'], [w.slice(6), 'n']);
+  else teile.push([w, 'n']);
+  return teile;
+}
+
+/** Lfd. Nr. 1 „EINSATZDATEN“: je Zeile „Beschriftung: Wert“, Beschriftung fett. Umbruch mit fetter Breite gemessen (sicher). */
+function einsatzdatenBausteine(text: string, messen: Messen): Baustein[] {
+  const aus: Baustein[] = [];
+  for (const zeile of text.split('\n')) {
+    const t = zeileTeilen(zeile);
+    const zeilen = umbrechen(zeile, breiteDarstellung, messen, SCHRIFT, 'b');
+    zeilen.forEach((z, i) => {
+      const b: Baustein = { art: 'text', text: z, schnitt: 'n', h: ZEILENABSTAND };
+      if (i === 0 && t && z.startsWith(t.label)) b.teile = zeilenTeile(t.label, z.slice(t.label.length));
+      aus.push(b);
+    });
+  }
+  return aus;
+}
+
 export function bausteine(e: Eintrag, hinweisListe: string[], messen: Messen): { darstellung: Baustein[]; bemerkungen: Baustein[] } {
   const darstellung = [
     ...textBausteine(VERMERK[e.art](e), breiteDarstellung, messen, 'b'),
-    ...textBausteine(e.text, breiteDarstellung, messen, 'n'),
+    ...(e.art === 'einsatzdaten' ? einsatzdatenBausteine(e.text, messen) : textBausteine(e.text, breiteDarstellung, messen, 'n')),
     ...e.sig.map((sig): Baustein => ({ art: 'sig', sig, h: UNTERSCHRIFT_H })),
   ];
   const bemerkungen = [

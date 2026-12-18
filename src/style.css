@@ -304,3 +304,13 @@ kbd { font: .7rem ui-monospace, monospace; border: 1px solid var(--linie); borde
 .koppel-schritt .qr { width: min(300px, 72vw); }
 .koppel-frist { text-align: center; color: var(--grau); font-size: .85rem; }
 #of-text { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+.ed-raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem 1rem; }
+.ed-raster .ed-breit { grid-column: 1 / -1; }
+.ed-raster select { font: inherit; font-size: .95rem; color: var(--text); padding: .4rem .5rem; border: 1px solid var(--linie); border-radius: 6px; width: 100%; background: var(--eingabe); }
+.ed-zeit { display: flex; gap: .4rem; }
+.ed-zeit input { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+.ed-format { font-size: .72rem; }
+.ed-format.fehler, .ed-zeit input.fehler { color: var(--rot); border-color: var(--rot); }
+.einsatzdaten .ed-schloss { margin: .7rem 0 0; }
+.ed-label { font-weight: 700; }
+@media (max-width: 560px) { .ed-raster { grid-template-columns: minmax(0, 1fr); } }

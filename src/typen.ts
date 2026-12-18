@@ -1,7 +1,9 @@
 // Datentypen des Einsatztagebuchs (ETB) und Normalisierung gespeicherter/importierter Daten.
 
+import { einsatzdatenNormalisieren, type Einsatzdaten } from './einsatzdaten';
+
 /** Art eines Eintrags */
-export type Art = 'eintrag' | 'korrektur' | 'anlage' | 'uebergabe' | 'abschluss';
+export type Art = 'eintrag' | 'korrektur' | 'anlage' | 'uebergabe' | 'abschluss' | 'einsatzdaten';
 
 /** Anlage: Metadaten im Eintrag, der Inhalt liegt in IndexedDB unter dem Schlüssel `h`. */
 export interface Anlage {
@@ -52,12 +54,14 @@ export interface Etb {
   /** Zeitpunkt, zu dem „Einsatz“ ausgefüllt wurde (ISO) – Grundlage für „Datum“ oben rechts */
   beginn: string;
   eintraege: Eintrag[];
+  /** Einsatzdaten als Entwurf bis zum ersten Eintrag – dann werden sie Lfd. Nr. 1 (siehe einsatzdaten.ts) */
+  einsatzdaten?: Einsatzdaten;
   erstellt: string;
   geaendert?: string;
 }
 
 const str = (v: unknown): string => (v == null ? '' : String(v));
-const ARTEN: Art[] = ['eintrag', 'korrektur', 'anlage', 'uebergabe', 'abschluss'];
+const ARTEN: Art[] = ['eintrag', 'korrektur', 'anlage', 'uebergabe', 'abschluss', 'einsatzdaten'];
 const liste = (v: unknown): Record<string, unknown>[] =>
   Array.isArray(v) ? v.filter((e): e is Record<string, unknown> => !!e && typeof e === 'object') : [];
 
@@ -102,5 +106,7 @@ export function normalisieren(o: unknown): Etb | null {
     erstellt: str(r.erstellt) || new Date().toISOString(),
   };
   if (typeof r.geaendert === 'string') etb.geaendert = r.geaendert;
+  const ed = etb.eintraege.length ? undefined : einsatzdatenNormalisieren(r.einsatzdaten);
+  if (ed) etb.einsatzdaten = ed;
   return etb;
 }

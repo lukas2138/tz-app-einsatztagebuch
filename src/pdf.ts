@@ -191,7 +191,13 @@ async function unterschriftZeichnen(z: Zeichner, doc: PDFDocument, sig: Untersch
 async function zelle(z: Zeichner, doc: PDFDocument, b: Baustein[], x: number, y: number): Promise<void> {
   let yy = y + RAND;
   for (const t of b) {
-    if (t.art === 'text') z.text(t.text, x + RAND, yy + SCHRIFT, SCHRIFT, t.schnitt);
+    if (t.art === 'text' && t.teile) {
+      let xx = x + RAND;
+      for (const [text, sch] of t.teile) {
+        z.text(text, xx, yy + SCHRIFT, SCHRIFT, sch);
+        xx += z.s[sch].widthOfTextAtSize(bereinigen(z.s, text), SCHRIFT);
+      }
+    } else if (t.art === 'text') z.text(t.text, x + RAND, yy + SCHRIFT, SCHRIFT, t.schnitt);
     else await unterschriftZeichnen(z, doc, t.sig, x + RAND, yy + 2);
     yy += t.h;
   }

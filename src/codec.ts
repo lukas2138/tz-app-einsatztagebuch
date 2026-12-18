@@ -30,6 +30,8 @@ function kompakt(etb: Etb, mitBildern: boolean): unknown {
     id: etb.id,
     ei: etb.einsatz,
     bg: etb.beginn,
+    // Einsatzdaten-Entwurf (nur vor dem ersten Eintrag; danach stehen sie als Lfd. Nr. 1 in den Einträgen)
+    ...(etb.einsatzdaten && !etb.eintraege.length ? { ed: etb.einsatzdaten } : {}),
     e: etb.eintraege.map((e) => {
       const o: Record<string, unknown> = { z: e.zeit, h: e.h };
       if (e.art !== 'eintrag') o.a = e.art;
@@ -57,6 +59,7 @@ function langform(o: unknown): Etb {
     id: r.id,
     einsatz: r.ei,
     beginn: r.bg,
+    einsatzdaten: r.ed,
     erstellt: new Date().toISOString(),
     eintraege: zeilen.map((e, i) => ({
       nr: i + 1,
