@@ -4,7 +4,8 @@
 export const KANAL = 'tz-etb-meldung';
 
 /** App, aus der übergeben wird */
-export type Quelle = 'meldung' | 'atemschutz' | 'einsatzauftrag' | 'abstuetzung' | 'lagekarte';
+/** „erfassungsbogen“: nur Einlesen der PDF von erfassungsbogen.app (Issue #17), keine direkte Übergabe */
+export type Quelle = 'meldung' | 'atemschutz' | 'einsatzauftrag' | 'abstuetzung' | 'lagekarte' | 'erfassungsbogen';
 
 export interface TabInfo {
   tab: string;

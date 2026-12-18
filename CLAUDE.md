@@ -38,3 +38,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
   `src/qrleser.ts` und `test/offline.test.ts`, gleichlautend in allen fünf Apps. Ändert sich der Aufbau des Codes, die Ziffer im
   Kennzeichen (`TKA1`/`TKB1`) erhöhen. `public/sw.js` ist bis auf den Namen des Zwischenspeichers in allen fünf gleich.
 - `src/pdfdaten.ts` gibt es gleichlautend in tz-app-einsatztagebuch, tz-app-meldung, tz-app-atemschutzueberwachung und tz-app-abstuetzen.
+- Erfassungsbogen von erfassungsbogen.app (Issue #17, keine TZ-App): PDFs tragen `erfassungsbogen.json` (Datenmodell github.com/wattnpapa/eeb-format).
+  `src/erfassungsbogen.ts` ist gleichlautend in tz-app-kraefteuebersicht; die Vokabular-Tabellen darin stammen aus wattnpapa/bos-vokabulare (EUPL-1.2,
+  Herkunftsvermerk im Dateikopf nicht entfernen). Neue Einheits- oder Fahrzeugtypen dort in beiden Apps nachziehen. Nur Einlesen, keine direkte Übergabe.

@@ -38,6 +38,10 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   „➤ Einsatzauftrag übernehmen“ einlesen oder dort „→ An ETB übergeben“ (`#einsatzauftrag-empfang` bzw. offener Tab über
   `bruecke.html`). Der Eintrag wird mit Auftrag und Durchführung vorbereitet, die PDF wird Anlage.
   Gleiche Nr., gleicher Empfänger und gleiche Absendung schon vorhanden: Hinweis, auf Wunsch als „KORREKTUR zu Lfd. Nr. n“.
+- **Erfassungsbogen übernehmen** von [erfassungsbogen.app](https://erfassungsbogen.app) (keine TZ-App, Issue #17): PDF über
+  „⤓ Erfassungsbogen übernehmen“ einlesen. Der Eintrag „Eintreffen <Einheit> <Herkunft>, Stärke F/UF/H=Gesamt“ wird mit den
+  Fahrzeugen (Typ, Funkrufname, Kennzeichen) vorbereitet, die vollständige PDF wird Anlage. Gelesen wird die eingebettete Datei
+  `erfassungsbogen.json`; QR-Codes des Bogens folgen später.
 - **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
   Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
   Nach dem Abschluss sind keine weiteren Einträge möglich.
@@ -93,6 +97,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/kopplung.ts`, `src/empfang.ts`, `src/posteingang.ts` | Verbindung zu anderen Geräten, Dialog, Posteingang (eigene IndexedDB) |
 | `src/offline.ts`, `src/codeaustausch.ts` | Kopplung ohne Internet: Code bauen/lesen, anzeigen und einlesen |
 | `src/abstuetzung.ts` | Montagepläne aus der App „Abstützungen“ lesen |
+| `src/erfassungsbogen.ts`, `src/erfassungsbogen-etb.ts` | Erfassungsbogen von erfassungsbogen.app lesen (`erfassungsbogen.ts` gleichlautend in tz-app-kraefteuebersicht; Vokabulare aus wattnpapa/bos-vokabulare, EUPL-1.2) |
 | `src/lagekarte.ts` | Zwischenstände aus der App „Lagekarte“ lesen |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
 | `src/speicher.ts` | localStorage (ETB) und IndexedDB (Anlagen) |
