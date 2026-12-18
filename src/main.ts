@@ -9,7 +9,8 @@ import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageNa
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
 import { KANAL, type KanalNachricht, type Quelle } from './kanal';
 import { anlageName as ebAnlageName, eintragVorschlag as ebEintragVorschlag, erfassungsbogenAusPdf } from './erfassungsbogen-etb';
-import { bogenName } from './erfassungsbogen';
+import { bogenLesen, bogenName } from './erfassungsbogen';
+import { ErfassungsbogenSammler, istErfassungsbogenCode } from './erfassungsbogen-qr';
 import {
   anlageName as eaAnlageName,
   bezeichnung as eaBezeichnung,
@@ -450,12 +451,18 @@ async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Geles
  * Bereitet aus einer PDF der App „Meldung“, „Atemschutzüberwachung“, „Einsatzauftrag“, „Abstützungen“ bzw. „Lagekarte“ einen neuen Eintrag vor:
  * Text in „Darstellung der Ereignisse“ (und „Bemerkungen“), die PDF als Anlage. Eingetragen wird erst mit „Eintragen“.
  * `einzeln`: nur in ein leeres Formular übernehmen (Posteingang), damit nicht zwei Übergaben in einem Eintrag landen.
+ * `vorgelesen`: schon gelesene Daten mit eigener Anlage statt der PDF (QR-Code des Erfassungsbogens, Issue #19).
  */
-async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle, einzeln = false): Promise<string> {
+async function uebernahmeVorbereiten(
+  bytes: Uint8Array,
+  quelle: Quelle,
+  einzeln = false,
+  vorgelesen?: { gelesen: Gelesen; datei: File }
+): Promise<string> {
   const was = QUELLE[quelle].was;
   if (abgeschlossen(aktiv)) throw new Error(`Das Einsatztagebuch „${aktiv.einsatz}“ ist abgeschlossen – ${was} kann nicht übernommen werden.`);
   if (!aktiv.einsatz.trim()) throw new Error(`Bitte im Einsatztagebuch zuerst „Einsatz“ ausfüllen und ${was.replace(/^der /, 'den ')} dann erneut übernehmen.`);
-  const { name, v, bezeichnung, auftrag } = await uebernahmeLesen(bytes, quelle);
+  const { name, v, bezeichnung, auftrag } = vorgelesen?.gelesen ?? (await uebernahmeLesen(bytes, quelle));
   const textFeld = $<HTMLTextAreaElement>('f-text');
   const bemFeld = $<HTMLInputElement>('f-bem');
   if (einzeln) {
@@ -470,7 +477,7 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle, einzeln 
     const frueher = await frueherUebernommen(auftrag);
     if (frueher) return korrekturAnbieten(auftrag, bytes, frueher);
   }
-  const anlage = await anlageAufnehmen(new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/pdf' }));
+  const anlage = await anlageAufnehmen(vorgelesen?.datei ?? new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/pdf' }));
   const frueher = quelle === 'einsatzauftrag' ? undefined : aktiv.eintraege.find((e) => e.anlagen.some((x) => x.name === anlage.name || x.h === anlage.h));
   if (modus.art !== 'eintrag') modus = { art: 'eintrag' };
   textFeld.value = textFeld.value.trim() ? `${textFeld.value.trimEnd()}\n\n${v.text}` : v.text;
@@ -900,9 +907,54 @@ function teilAufnehmen(t: Teil): void {
   qrlListe();
 }
 
+// ---------- QR-Code des Erfassungsbogens (erfassungsbogen.app, Issue #19) ----------
+
+const eebSammler = new ErfassungsbogenSammler();
+
+/** Eintrag aus einem per QR-Code gelesenen Erfassungsbogen vorbereiten; Anlage ist der Bogen als Datei (Format von erfassungsbogen.app). */
+async function erfassungsbogenQrVorbereiten(json: string): Promise<string> {
+  const b = bogenLesen(json);
+  const name = ebAnlageName(b).replace(/\.pdf$/, '.json');
+  const gelesen: Gelesen = { name, v: ebEintragVorschlag(b), bezeichnung: `Erfassungsbogen ${bogenName(b)}` };
+  const bytes = new TextEncoder().encode(json);
+  return uebernahmeVorbereiten(bytes, 'erfassungsbogen', false, { gelesen, datei: new File([bytes], name, { type: 'application/json' }) });
+}
+
+function erfassungsbogenCode(text: string): void {
+  try {
+    const r = eebSammler.aufnehmen(text);
+    if (r.art === 'teil') {
+      teilStand.set('erfassungsbogen', `Erfassungsbogen: ${r.haben} von ${r.anzahl} Codes gelesen`);
+      qrlStatus(r.neu ? `Erfassungsbogen: ${r.haben} von ${r.anzahl} Codes gelesen – weiter mit dem nächsten.` : 'Diesen Teil gab es schon – weiter mit dem nächsten.');
+      qrlListe();
+      return;
+    }
+    teilStand.delete('erfassungsbogen');
+    qrlListe();
+    if (leser.aktiv) leserStoppen();
+    qrlStatus('Erfassungsbogen gelesen – Eintrag wird vorbereitet …');
+    erfassungsbogenQrVorbereiten(r.json)
+      .then((t) => {
+        // Gelesene Einsatztagebücher nicht verwerfen und ein verbundenes Handy nicht trennen: dann bleibt der Dialog offen
+        if (!gefunden.size && !empfaenger) $<HTMLDialogElement>('dlg-qr-lesen').close();
+        else qrlStatus(t);
+        melden(t, 8000);
+      })
+      .catch((e: unknown) => qrlStatus(e instanceof Error ? e.message : String(e), true));
+  } catch (e) {
+    teilStand.delete('erfassungsbogen');
+    qrlListe();
+    qrlStatus(e instanceof Error ? e.message : String(e), true);
+  }
+}
+
 function codeVerarbeiten(text: string): void {
   if (text === letzterCode) return;
   letzterCode = text;
+  if (istErfassungsbogenCode(text)) {
+    erfassungsbogenCode(text);
+    return;
+  }
   try {
     const g = lesen(text);
     if (g.art === 'etb') {
@@ -912,7 +964,7 @@ function codeVerarbeiten(text: string): void {
       qrlListe();
     } else teilAufnehmen(g.teil);
   } catch {
-    qrlStatus('Kein Einsatztagebuch-Code.', true);
+    qrlStatus('Kein Einsatztagebuch-Code und kein Erfassungsbogen.', true);
   }
 }
 
@@ -924,6 +976,7 @@ function leserStoppen(): void {
 
 function qrLesenOeffnen(): void {
   gefunden.clear();
+  eebSammler.leeren();
   teilStand.clear();
   letzterCode = '';
   qrlStatus('');

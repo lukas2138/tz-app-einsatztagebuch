@@ -41,3 +41,6 @@ Ausnahme: rein interne Änderungen ohne sichtbare Auswirkung (Refactoring, Tests
 - Erfassungsbogen von erfassungsbogen.app (Issue #17, keine TZ-App): PDFs tragen `erfassungsbogen.json` (Datenmodell github.com/wattnpapa/eeb-format).
   `src/erfassungsbogen.ts` ist gleichlautend in tz-app-kraefteuebersicht; die Vokabular-Tabellen darin stammen aus wattnpapa/bos-vokabulare (EUPL-1.2,
   Herkunftsvermerk im Dateikopf nicht entfernen). Neue Einheits- oder Fahrzeugtypen dort in beiden Apps nachziehen. Nur Einlesen, keine direkte Übergabe.
+- QR-Codes des Erfassungsbogens (Issue #19): `src/erfassungsbogen-qr.ts` (gleichlautend in tz-app-kraefteuebersicht) mit dem Codec aus `src/eeb/`
+  (unverändert aus wattnpapa/eeb-format, Stand in `src/eeb/HERKUNFT.md`, nie von Hand ändern). Vom Nutzer entschieden (Variante A): Anlage ist der
+  Bogen als `.json` im Format von erfassungsbogen.app, keine selbst erzeugte PDF.
