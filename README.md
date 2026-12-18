@@ -46,6 +46,9 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
   Fahrzeugen (Typ, Funkrufname, Kennzeichen) vorbereitet, die vollständige PDF wird Anlage. Gelesen wird die eingebettete Datei
   `erfassungsbogen.json`. QR-Codes des Bogens (auch mehrteilige) erkennt „▦ QR-Code einlesen“ (Issue #19): gleicher Eintrag, Anlage ist der
   Bogen als `.json` im Format von erfassungsbogen.app. Entschlüsselt mit dem unveränderten Codec aus wattnpapa/eeb-format (`src/eeb/`, EUPL-1.2).
+- **Meldekopf übernehmen** von [meldekopf.erfassungsbogen.app](https://meldekopf.erfassungsbogen.app) (keine TZ-App, Issue #23): Sammel-PDF über
+  „⤓ Meldekopf übernehmen“ einlesen. Gelesen wird die eingebettete Datei `einsatz-sammlung.json` (Umschlag `eeb-einsatz`, Rückfall `einsatz.json`).
+  Der Eintrag nennt den Einsatz, die anwesenden Einheiten mit Stärke und Fahrzeugen, ihre Summe und die abgerückten Einheiten; die Sammel-PDF wird Anlage.
 - **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
   Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
   Nach dem Abschluss sind keine weiteren Einträge möglich.
@@ -104,6 +107,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/abstuetzung.ts` | Montagepläne aus der App „Abstützungen“ lesen |
 | `src/erfassungsbogen-qr.ts`, `src/eeb/` | QR-Codes des Erfassungsbogens lesen (gleichlautend in tz-app-kraefteuebersicht; `src/eeb/` unverändert aus wattnpapa/eeb-format, EUPL-1.2) |
 | `src/erfassungsbogen.ts`, `src/erfassungsbogen-etb.ts` | Erfassungsbogen von erfassungsbogen.app lesen (`erfassungsbogen.ts` gleichlautend in tz-app-kraefteuebersicht; Vokabulare aus wattnpapa/bos-vokabulare, EUPL-1.2) |
+| `src/meldekopf.ts` | Sammel-PDF des Meldekopfs lesen (Auswahl der geltenden Fassung wie in wattnpapa/meldekopf, EUPL-1.2) |
 | `src/lagekarte.ts` | Zwischenstände aus der App „Lagekarte“ lesen |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
 | `src/speicher.ts` | localStorage (ETB) und IndexedDB (Anlagen) |

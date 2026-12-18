@@ -13,6 +13,7 @@ import { KANAL, type KanalNachricht, type Quelle } from './kanal';
 import { anlageName as ebAnlageName, eintragVorschlag as ebEintragVorschlag, erfassungsbogenAusPdf } from './erfassungsbogen-etb';
 import { bogenLesen, bogenName } from './erfassungsbogen';
 import { ErfassungsbogenSammler, istErfassungsbogenCode } from './erfassungsbogen-qr';
+import { anlageName as mkAnlageName, bezeichnung as mkBezeichnung, eintragVorschlag as mkEintragVorschlag, meldekopfAusPdf } from './meldekopf';
 import {
   anlageName as eaAnlageName,
   bezeichnung as eaBezeichnung,
@@ -486,6 +487,15 @@ const QUELLE = {
     nachricht: '',
     erlaubt: (_herkunft: string) => false,
   },
+  meldekopf: {
+    app: 'Meldekopf',
+    was: 'die Sammel-PDF des Meldekopfs',
+    knopf: '⤓ Meldekopf übernehmen',
+    titel: '⤓ Meldekopf',
+    // meldekopf.erfassungsbogen.app ist keine TZ-App: nur Einlesen der Sammel-PDF, keine direkte Übergabe (Issue #23)
+    nachricht: '',
+    erlaubt: (_herkunft: string) => false,
+  },
 } as const satisfies Record<Quelle, unknown>;
 
 interface Gelesen {
@@ -513,6 +523,10 @@ async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Geles
   if (quelle === 'erfassungsbogen') {
     const b = await erfassungsbogenAusPdf(bytes);
     return { name: ebAnlageName(b), v: ebEintragVorschlag(b), bezeichnung: `Erfassungsbogen ${bogenName(b)}` };
+  }
+  if (quelle === 'meldekopf') {
+    const s = await meldekopfAusPdf(bytes);
+    return { name: mkAnlageName(s), v: mkEintragVorschlag(s), bezeichnung: mkBezeichnung(s) };
   }
   if (quelle === 'lagekarte') {
     const l = await lagekarteAusPdf(bytes);
@@ -1128,6 +1142,7 @@ $('f-meldung').addEventListener('change', (ev) => uebernahmeDatei(ev.target as H
 $('f-atemschutz').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'atemschutz').catch(fehler));
 $('f-einsatzauftrag').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'einsatzauftrag').catch(fehler));
 $('f-erfassungsbogen').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'erfassungsbogen').catch(fehler));
+$('f-meldekopf').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'meldekopf').catch(fehler));
 const btnKorrektur = $<HTMLButtonElement>('ko-ok');
 btnKorrektur.addEventListener('click', () => void mitKnopf(btnKorrektur, korrekturUebernehmen));
 $('ko-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-korrektur').close());
