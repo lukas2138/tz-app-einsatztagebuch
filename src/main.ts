@@ -8,6 +8,8 @@ import { anlageName as lkAnlageName, eintragVorschlag as lkEintragVorschlag, lag
 import { abstuetzungAusPdf, abstuetzungHerkunftErlaubt, anlageName as abAnlageName, eintragVorschlag as abEintragVorschlag } from './abstuetzung';
 import { anlageName as asAnlageName, atemschutzAusPdf, atemschutzHerkunftErlaubt, eintragVorschlag as asEintragVorschlag } from './atemschutz';
 import { KANAL, type KanalNachricht, type Quelle } from './kanal';
+import { anlageName as ebAnlageName, eintragVorschlag as ebEintragVorschlag, erfassungsbogenAusPdf } from './erfassungsbogen-etb';
+import { bogenName } from './erfassungsbogen';
 import {
   anlageName as eaAnlageName,
   bezeichnung as eaBezeichnung,
@@ -399,6 +401,15 @@ const QUELLE = {
     nachricht: 'tz-lagekarte',
     erlaubt: lagekarteHerkunftErlaubt,
   },
+  erfassungsbogen: {
+    app: 'Erfassungsbogen',
+    was: 'der Erfassungsbogen',
+    knopf: '⤓ Erfassungsbogen übernehmen',
+    titel: '⤓ Erfassungsbogen',
+    // erfassungsbogen.app ist keine TZ-App: es gibt nur das Einlesen der PDF, keine direkte Übergabe (Issue #17)
+    nachricht: '',
+    erlaubt: (_herkunft: string) => false,
+  },
 } as const satisfies Record<Quelle, unknown>;
 
 interface Gelesen {
@@ -422,6 +433,10 @@ async function uebernahmeLesen(bytes: Uint8Array, quelle: Quelle): Promise<Geles
   if (quelle === 'abstuetzung') {
     const a = await abstuetzungAusPdf(bytes);
     return { name: abAnlageName(a), v: abEintragVorschlag(a), bezeichnung: `Montageplan „${a.titel}“` };
+  }
+  if (quelle === 'erfassungsbogen') {
+    const b = await erfassungsbogenAusPdf(bytes);
+    return { name: ebAnlageName(b), v: ebEintragVorschlag(b), bezeichnung: `Erfassungsbogen ${bogenName(b)}` };
   }
   if (quelle === 'lagekarte') {
     const l = await lagekarteAusPdf(bytes);
@@ -466,7 +481,7 @@ async function uebernahmeVorbereiten(bytes: Uint8Array, quelle: Quelle, einzeln 
   $('neu').scrollIntoView({ behavior: 'smooth', block: 'start' });
   textFeld.focus();
   const nr = (aktiv.eintraege.at(-1)?.nr ?? 0) + 1;
-  const hinweis = frueher ? ` Achtung: Diese ${bezeichnung} wurde bereits mit Lfd. Nr. ${frueher.nr} übernommen.` : '';
+  const hinweis = frueher ? ` Achtung: ${bezeichnung} wurde bereits mit Lfd. Nr. ${frueher.nr} übernommen.` : '';
   return `${bezeichnung} in „${aktiv.einsatz}“ als Lfd. Nr. ${nr} vorbereitet – dort prüfen und „Eintragen“ tippen.${hinweis}`;
 }
 
@@ -968,6 +983,7 @@ $('f-foto').addEventListener('change', (ev) => void anlagenWaehlen(ev.target as 
 $('f-meldung').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'meldung').catch(fehler));
 $('f-atemschutz').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'atemschutz').catch(fehler));
 $('f-einsatzauftrag').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'einsatzauftrag').catch(fehler));
+$('f-erfassungsbogen').addEventListener('change', (ev) => uebernahmeDatei(ev.target as HTMLInputElement, 'erfassungsbogen').catch(fehler));
 const btnKorrektur = $<HTMLButtonElement>('ko-ok');
 btnKorrektur.addEventListener('click', () => void mitKnopf(btnKorrektur, korrekturUebernehmen));
 $('ko-abbrechen').addEventListener('click', () => $<HTMLDialogElement>('dlg-korrektur').close());
