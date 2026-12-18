@@ -41,7 +41,8 @@ Die ausführliche Bedienungsanleitung steht in der App unter **„Anleitung“**
 - **Erfassungsbogen übernehmen** von [erfassungsbogen.app](https://erfassungsbogen.app) (keine TZ-App, Issue #17): PDF über
   „⤓ Erfassungsbogen übernehmen“ einlesen. Der Eintrag „Eintreffen <Einheit> <Herkunft>, Stärke F/UF/H=Gesamt“ wird mit den
   Fahrzeugen (Typ, Funkrufname, Kennzeichen) vorbereitet, die vollständige PDF wird Anlage. Gelesen wird die eingebettete Datei
-  `erfassungsbogen.json`; QR-Codes des Bogens folgen später.
+  `erfassungsbogen.json`. QR-Codes des Bogens (auch mehrteilige) erkennt „▦ QR-Code einlesen“ (Issue #19): gleicher Eintrag, Anlage ist der
+  Bogen als `.json` im Format von erfassungsbogen.app. Entschlüsselt mit dem unveränderten Codec aus wattnpapa/eeb-format (`src/eeb/`, EUPL-1.2).
 - **Übergabe / Abschluss** mit Name, Funktion und **Unterschriftenfeld** (Finger, Stift, Maus).
   Ohne Unterschrift auf dem Bildschirm bleibt das Feld in der PDF frei zum Unterschreiben auf dem Ausdruck.
   Nach dem Abschluss sind keine weiteren Einträge möglich.
@@ -97,6 +98,7 @@ In den Repository-Einstellungen muss unter *Settings → Pages → Source* „Gi
 | `src/kopplung.ts`, `src/empfang.ts`, `src/posteingang.ts` | Verbindung zu anderen Geräten, Dialog, Posteingang (eigene IndexedDB) |
 | `src/offline.ts`, `src/codeaustausch.ts` | Kopplung ohne Internet: Code bauen/lesen, anzeigen und einlesen |
 | `src/abstuetzung.ts` | Montagepläne aus der App „Abstützungen“ lesen |
+| `src/erfassungsbogen-qr.ts`, `src/eeb/` | QR-Codes des Erfassungsbogens lesen (gleichlautend in tz-app-kraefteuebersicht; `src/eeb/` unverändert aus wattnpapa/eeb-format, EUPL-1.2) |
 | `src/erfassungsbogen.ts`, `src/erfassungsbogen-etb.ts` | Erfassungsbogen von erfassungsbogen.app lesen (`erfassungsbogen.ts` gleichlautend in tz-app-kraefteuebersicht; Vokabulare aus wattnpapa/bos-vokabulare, EUPL-1.2) |
 | `src/lagekarte.ts` | Zwischenstände aus der App „Lagekarte“ lesen |
 | `src/qr.ts`, `src/qrleser.ts` | QR-Code erzeugen (qrcode-generator) und lesen (jsQR) |
@@ -112,5 +114,7 @@ npm run build      # Typprüfung + Tests + Build nach dist/
 
 ## Lizenzen
 
+- `src/eeb/codec.ts`, `src/eeb/model.ts`: unverändert aus [wattnpapa/eeb-format](https://github.com/wattnpapa/eeb-format), Johannes Rudolph, EUPL-1.2 (`src/eeb/LICENSE`);
+  Kurzformen der Vokabulare in `src/erfassungsbogen.ts` aus [wattnpapa/bos-vokabulare](https://github.com/wattnpapa/bos-vokabulare), EUPL-1.2
 - pdf-lib: MIT · PeerJS: MIT · fflate: MIT · qrcode-generator (Kazuhiko Arase): MIT · jsQR (Cosmo Wolfe): Apache 2.0
 - Layout nach der Vorlage „Einsatztagebuch 12/2000“; oben rechts nur der Schriftzug, ohne Bildzeichen
